@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """
 Generate Intro — synthesizes a short spoken intro via ElevenLabs single-voice
-TTS (eleven_v3, supports inline audio/emotion tags like [excited]/[curious]),
+TTS (eleven_v4_turbo, supports inline audio/emotion tags like [excited]/[curious]),
 then runs the same podcast mastering chain used by voice_dialogue.py
 (compression, EQ, de-ess, two-pass loudness normalization).
 
-Input is a plain text file with the intro script (eleven_v3 tags allowed
+Input is a plain text file with the intro script (eleven_v4_turbo tags allowed
 inline). Output is a single mastered mp3 ready to prepend to the episode
 audio in build_video.py.
 
@@ -110,9 +110,9 @@ def master(raw_path, output_path, loudness_i, loudness_tp, loudness_lra):
 
 def main():
     parser = argparse.ArgumentParser(description="Generate a spoken podcast intro via ElevenLabs")
-    parser.add_argument("--text-file", required=True, help="Path to intro script text (eleven_v3 tags allowed)")
+    parser.add_argument("--text-file", required=True, help="Path to intro script text (eleven_v4_turbo tags allowed)")
     parser.add_argument("--voice-id", default="8579yP6p1e1Pydb8F0dg", help="ElevenLabs voice ID (default: Digital Joey Voice)")
-    parser.add_argument("--model-id", default="eleven_v3")
+    parser.add_argument("--model-id", default="eleven_v4_turbo")
     parser.add_argument("--stability", type=float, default=0.3)
     parser.add_argument("--output", required=True, help="Final mastered mp3 path")
     parser.add_argument("--no-master", action="store_true", help="Skip the mastering chain")
@@ -121,6 +121,8 @@ def main():
     parser.add_argument("--loudness-lra", default="11", help="Target loudness range (LU)")
     parser.add_argument("--timeout", type=int, default=120)
     args = parser.parse_args()
+    import approval_guard
+    approval_guard.require_approval("generate_intro.py")
 
     api_key = load_api_key()
     text = Path(args.text_file).read_text().strip()

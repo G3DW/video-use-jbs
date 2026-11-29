@@ -8,7 +8,7 @@ For each shorts/<slug>/ that has an mp4, requires:
   - <slug>-cover.png|jpg, 9:16 within 1% and >= 1000px wide (jbs-adhoc-cover, platform tiktok, returns ~1076x1927)
   - <slug>-post.md with a TikTok caption and an Instagram Reels caption inside the length limits,
     3-6 hashtags each, a Keywords section, and a front-loaded keyword (one of the Keywords appears
-    in the first ~125 characters). A leftover episode-link placeholder is allowed (Joe fills it).
+    in the first ~125 characters). No links or link placeholders (the call to action is cta_line).
 Exit code 1 if anything fails. Limits come from shorts_config.json.
 """
 import argparse
@@ -49,6 +49,8 @@ def check_post(text, problems, slug):
             continue
         if len(body) > limit:
             problems.append(f"{slug}: {title} is {len(body)} chars (max {limit})")
+        if re.search(r"https?://|youtu\.be|youtube\.com|\[PASTE", body, re.I):
+            problems.append(f"{slug}: {title} has a link or link placeholder (use '{p['cta_line']}')")
         tags = re.findall(r"#\w+", body)
         if not (p["hashtags_min"] <= len(tags) <= p["hashtags_max"]):
             problems.append(f"{slug}: {title} has {len(tags)} hashtags (want {p['hashtags_min']}-{p['hashtags_max']})")

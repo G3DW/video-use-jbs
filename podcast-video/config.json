@@ -22,7 +22,7 @@
   "intro": {
     "enabled": true,
     "voice_id": "8579yP6p1e1Pydb8F0dg",
-    "model_id": "eleven_v3",
+    "model_id": "eleven_v4_turbo",
     "gap_seconds": 0.5,
     "loudness_i": "-16",
     "loudness_tp": "-1.5",

@@ -55,9 +55,10 @@ card layouts are still landscape. `portrait_clip.py` is a separate, portrait-nat
      call and match results by the returned file id: parallel downloads can overwrite each other's saved result.
    - Do NOT publish clip covers to Viewscreen: its "current cover" is the YouTube thumbnail.
 7. **Description** per clip in `shorts/<slug>/<slug>-post.md`: a TikTok caption and an Instagram Reels
-   caption (keyword in the first ~125 characters, 3-6 hashtags, "Full episode on YouTube (link in bio)",
+   caption (keyword in the first ~125 characters, 3-6 hashtags, the line "Full video in bio",
    stated character counts that match), plus a `## Keywords` section. Same fact rules as the clip
-   itself (claim-checked numbers, attributions kept). Leave `[PASTE YOUTUBE EPISODE LINK]` for Joe.
+   itself (claim-checked numbers, attributions kept). No links, no link placeholder and no "YouTube"
+   call to action: platforms may suppress posts that send people off the app.
 8. **Check everything:** `check_clip_assets.py --episode-dir <ep>` (mp4 1080x1920 with audio, cover
    9:16, post.md within limits) and `qa-episode` check 4.
 
@@ -73,7 +74,7 @@ Slack message and write to his Drive, as `jbs-adhoc-cover` always does.)
 | Card panel | 500-1020 | one card at a time, 900px wide column |
 | Captions | 1070-1500 | word-by-word, current word highlighted |
 | Bottom UI chrome (unsafe) | 1500-1920 | nothing |
-| End card | 1170-1490 | last 3.2s: logo + "Full episode on YouTube" |
+| End card | 1170-1490 | last 3.2s: logo + "Full video in bio" |
 
 ## Tests
 

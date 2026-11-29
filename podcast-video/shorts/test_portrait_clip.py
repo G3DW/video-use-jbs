@@ -109,7 +109,7 @@ def _make_clip(root, slug, with_cover=True, caption=None):
     if with_cover:
         subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "color=c=blue:s=1076x1927:d=1",
                         "-frames:v", "1", str(d / f"{slug}-cover.jpg")], check=True)
-    cap = caption or "Claude Sonnet 5.5 costs $2 in and $10 out per million tokens. Full episode on YouTube (link in bio). #ClaudeSonnet55 #AIPricing #AITools"
+    cap = caption or "Claude Sonnet 5.5 costs $2 in and $10 out per million tokens. Full video in bio. #ClaudeSonnet55 #AIPricing #AITools"
     (d / f"{slug}-post.md").write_text(
         f"# {slug}\n\n## TikTok caption ({len(cap)} chars)\n\n{cap}\n\n## Instagram Reels caption ({len(cap)} chars)\n\n{cap}\n\n## Keywords\n\nClaude Sonnet 5.5 pricing, cost per task\n")
 

@@ -161,14 +161,74 @@ def apply_swaps(words, bank, state, used_this_episode, report):
             ask = (groupdict.get("ask") or "").strip(" ,.")
             if not ask:
                 continue  # capture group came back empty — skip rather than emit a broken sentence
-            replacement = template_text.format(ask=ask)
+            ask_cap = ask[:1].upper() + ask[1:]
+            replacement = template_text.format(ask=ask, ask_cap=ask_cap)
         else:
             replacement = template_text
+
+        # Words carry their own punctuation ("dive."), so replacing whole tokens would drop it.
+        span_text = "".join(w["text"] for w in words[lo:hi])
+        tail = re.search(r"[.,;:!?]+$", span_text.rstrip())
+        matched_text = m.group(0).rstrip()
+        if tail and not matched_text.endswith(tail.group(0)[-1]) and replacement[-1:] not in ".!?":
+            replacement = replacement + tail.group(0)
+        # Start of a sentence: capitalise the replacement.
+        before_text = full_text[:start_c].rstrip()
+        if replacement and (not before_text or before_text[-1] in ".!?") and replacement[0].islower():
+            replacement = replacement[0].upper() + replacement[1:]
 
         new_words = make_replacement_words(replacement, speaker_id, start_t, end_t)
         words[lo:hi] = new_words
         report.append({"category": category, "before": original, "after": replacement})
 
+    return words
+
+
+AFFIRMATION_RE = re.compile(
+    r"(?:^|(?<=[.!?] ))((?:Oh, |Yeah, |Yes, |Okay, )?"
+    r"(Exactly|Absolutely|Totally|Right|Spot on|Definitely|Precisely|For sure|Correct|Yep))([.!])",
+    re.IGNORECASE,
+)
+BACKCHANNELS = [
+    "Mm-hm.", "Yeah.", "Sure.", "That tracks.", "Fair.", "Makes sense.", "I can see that.",
+    "Okay.", "Got it.", "True.", "Interesting.", "Mm.", "Huh.", "Ah, okay.", "Sure, yeah.", "I hear that.",
+]
+AFFIRMATION_KEEP = 2   # each affirmation word is left alone this many times per episode, then rotated
+
+
+def thin_affirmations(words, state, used_this_episode, report):
+    """NotebookLM's hosts answer almost every line with 'Exactly.' / 'Right.' / 'Totally.' /
+    'Absolutely.'. Keep the first couple of each and swap later ones for a varied short
+    backchannel. Only whole one-word sentences are touched, so no content words change."""
+    full_text, index_map = reconstruct(words)
+    seen = {}
+    recent = []
+    targets = []
+    for m in AFFIRMATION_RE.finditer(full_text):
+        key = m.group(2).lower()
+        count = seen.get(key, 0)
+        seen[key] = count + 1
+        repeated_nearby = key in recent[-3:]
+        recent.append(key)
+        if count >= AFFIRMATION_KEEP or repeated_nearby and count >= 1:
+            targets.append(m)
+    pool = state.setdefault("affirmation", [])
+    for m in sorted(targets, key=lambda x: -x.start()):
+        rng = word_range_for_span(index_map, m.start(), m.end())
+        if not rng:
+            continue
+        lo, hi = rng
+        candidates = [v for v in BACKCHANNELS if v not in pool[-NO_REPEAT_WINDOW:] and v not in used_this_episode]
+        if not candidates:
+            candidates = [v for v in BACKCHANNELS if v not in pool[-2:]] or BACKCHANNELS
+        choice = random.choice(candidates)
+        used_this_episode.add(choice)
+        pool.append(choice)
+        original = "".join(w["text"] for w in words[lo:hi]).strip()
+        new_words = make_replacement_words(choice, words[lo]["speaker_id"], words[lo]["start"], words[hi - 1]["end"])
+        words[lo:hi] = new_words
+        report.append({"category": "affirmation", "before": original, "after": choice})
+    state["affirmation"] = pool[-20:]
     return words
 
 
@@ -194,6 +254,7 @@ def main():
     report = []
     used_this_episode = set()
     data["words"] = apply_swaps(data["words"], bank, state, used_this_episode, report)
+    data["words"] = thin_affirmations(data["words"], state, used_this_episode, report)
 
     Path(args.output).write_text(json.dumps(data, indent=2))
     Path(args.report).write_text(json.dumps({"date": args.date, "swaps": report}, indent=2))

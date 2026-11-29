@@ -71,7 +71,8 @@ def main():
     if entry.get("template"):
         if not args.ask:
             sys.exit(f"[error] category '{args.category}' is a template — pass --ask \"...\"")
-        output = template_pick.format(ask=args.ask.strip(" ,."))
+        ask = args.ask.strip(" ,.")
+        output = template_pick.format(ask=ask, ask_cap=ask[:1].upper() + ask[1:])
     else:
         output = template_pick
 

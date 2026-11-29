@@ -6,51 +6,56 @@
     "That's the thread to pull on.",
     "Make of that what you will.",
     "Chew on that for a bit.",
-    "Something worth sitting with."
+    "Something worth sitting with.",
+    "Worth turning over in your head.",
+    "That's the open question.",
+    "Sit with that one for a second.",
+    "That's the thread to pull on.",
+    "Chew on that for a bit."
   ],
   "opening_energizer": [
-    "Okay, let's dive in.",
-    "Here we go.",
+    "Let's break it down.",
     "Let's dig in.",
     "Let's get into the weeds on this.",
-    "Let's break it down.",
-    "Okay, here's the story.",
-    "Okay, let's dive in.",
-    "Here we go.",
-    "Let's get into the weeds on this.",
-    "Alright, let's get into the details.",
-    "Let's break it down.",
     "Alright, let's go.",
+    "Okay, here's the story.",
+    "Alright, let's get into the details.",
     "Okay, let's dive in.",
     "Let's dig in.",
+    "Here we go.",
     "Okay, here's the story.",
-    "Let's get into the weeds on this.",
     "Alright, let's get into the details.",
     "Let's break it down.",
     "Let's dig in.",
-    "Alright, let's go."
+    "Okay, let's dive in.",
+    "Alright, let's go.",
+    "Okay, here's the story.",
+    "Let's break it down.",
+    "Let's dig in.",
+    "Alright, let's get into the details.",
+    "Okay, let's dive in."
   ],
   "cta_outro": [
-    "If this was helpful, go ahead and like it, {ask}, and subscribe so you catch tomorrow's episode. Talk soon.",
-    "If this was worth your time, like it, {ask}, and hit that subscribe button for tomorrow's episode. See you soon.",
-    "Enjoyed this one? Drop a like, {ask}, and subscribe so you don't miss the next one. Until next time.",
-    "If you got something out of this, drop a like, {ask}, and subscribe \u2014 new episode tomorrow. See you then.",
+    "If you liked this one, like it, share it, and {ask}. We'll be back with a new episode. See you then.",
+    "If this was worth your time, share it with someone who's been wondering about this, and {ask}. See you soon.",
+    "If this helped, hit subscribe, send it to a coworker or a friend who'd use it, and {ask}. Catch you next time.",
+    "Give it a like if this helped, {ask}, and follow Joe Builds Systems on all the socials so you don't miss the next one. See you then.",
+    "That's it for this one. {ask_cap}, and find Joe Builds Systems on all your social platforms. Talk soon.",
+    "If you liked this one, like it, share it, and {ask}. We'll be back with a new episode. See you then.",
+    "Before you go, {ask}, give it a like if it helped, and follow along on the socials at Joe Builds Systems. Talk soon.",
+    "Want more of this? Follow Joe Builds Systems on all the socials, subscribe here, and {ask}. See you next time.",
+    "If this was worth your time, share it with someone who's been wondering about this, and {ask}. See you soon.",
     "If that was useful, smash like, {ask}, and hit subscribe so tomorrow's episode lands in your feed. Catch you next time.",
-    "If this was helpful, go ahead and like it, {ask}, and subscribe so you catch tomorrow's episode. Talk soon.",
-    "Give it a like if this helped, {ask}, and subscribe \u2014 we're back tomorrow. See you then.",
-    "Like this if it landed, {ask}, and subscribe so tomorrow's drop doesn't slip past you. Catch you next time.",
-    "If this was worth your time, like it, {ask}, and hit that subscribe button for tomorrow's episode. See you soon.",
-    "Enjoyed this one? Drop a like, {ask}, and subscribe so you don't miss the next one. Until next time.",
-    "If that was useful, smash like, {ask}, and hit subscribe so tomorrow's episode lands in your feed. Catch you next time.",
-    "If you got something out of this, drop a like, {ask}, and subscribe \u2014 new episode tomorrow. See you then.",
-    "If this was helpful, go ahead and like it, {ask}, and subscribe so you catch tomorrow's episode. Talk soon.",
-    "If this was worth your time, like it, {ask}, and hit that subscribe button for tomorrow's episode. See you soon.",
-    "Like this if it landed, {ask}, and subscribe so tomorrow's drop doesn't slip past you. Catch you next time.",
-    "Enjoyed this one? Drop a like, {ask}, and subscribe so you don't miss the next one. Until next time.",
-    "Give it a like if this helped, {ask}, and subscribe \u2014 we're back tomorrow. See you then.",
-    "If you got something out of this, drop a like, {ask}, and subscribe \u2014 new episode tomorrow. See you then.",
-    "If this was worth your time, like it, {ask}, and hit that subscribe button for tomorrow's episode. See you soon.",
-    "If this was helpful, go ahead and like it, {ask}, and subscribe so you catch tomorrow's episode. Talk soon."
+    "Give it a like if this helped, {ask}, and follow Joe Builds Systems on all the socials so you don't miss the next one. See you then.",
+    "If you got something out of this, like it, {ask}, and subscribe, because a new episode is coming. See you then.",
+    "If this helped, hit subscribe, send it to a coworker or a friend who'd use it, and {ask}. Catch you next time.",
+    "That's it for this one. {ask_cap}, and find Joe Builds Systems on all your social platforms. Talk soon.",
+    "Enjoyed this one? Subscribe here, follow Joe Builds Systems everywhere else, and {ask}. Until next time.",
+    "Give it a like if this helped, {ask}, and follow Joe Builds Systems on all the socials so you don't miss the next one. See you then.",
+    "If you liked this one, like it, share it, and {ask}. We'll be back with a new episode. See you then.",
+    "Thanks for listening. Subscribe if you haven't, follow Joe Builds Systems on all the socials, and {ask}. Until next time.",
+    "One ask before you go: {ask}. And if you want more like this, follow Joe Builds Systems on all the socials. Catch you next time.",
+    "If this helped, hit subscribe, send it to a coworker or a friend who'd use it, and {ask}. Catch you next time."
   ],
   "unpack_transition": [
     "Let's pull this apart a bit.",
@@ -60,16 +65,68 @@
     "So let's actually get into it.",
     "Let's pull this apart a bit.",
     "Right, let's dig in.",
-    "So let's get into the mechanics of this."
+    "So let's get into the mechanics of this.",
+    "Here's the interesting part.",
+    "Okay, here's where it gets good.",
+    "Let's break this down.",
+    "So let's actually get into it."
   ],
   "audience_address": [
     "you, running things solo or with a lean team",
     "you, whether you're a one-person shop or a small team",
     "you, running lean without a big team behind you",
-    "you, whether that's solo or a small crew"
+    "you, whether that's solo or a small crew",
+    "you, if you're building this largely on your own",
+    "you, the independent operator",
+    "you, running things solo or with a lean team",
+    "you, running lean without a big team behind you",
+    "you, whether you're a one-person shop or a small team",
+    "you, whether you work alone or on a team of thousands",
+    "you, no matter how technical you are"
   ],
   "meaning_pivot": [
     "So bottom line, what do you actually do with this?",
-    "So practically speaking, what now?"
+    "So practically speaking, what now?",
+    "So what's the actual takeaway here?",
+    "So zooming out, what changes for you?"
+  ],
+  "bridge_transition": [
+    "That's basically the segue into",
+    "And that sets up",
+    "That leads right into",
+    "Which loops us around to",
+    "Which rolls into",
+    "So that pushes us toward",
+    "And that sets up",
+    "That leads right into",
+    "Which loops us around to",
+    "So naturally that lands us on"
+  ],
+  "deep_dive_ref": [
+    "this episode",
+    "today's session"
+  ],
+  "compliment": [
+    "Now that's interesting.",
+    "That changes how I'd look at it.",
+    "Huh, that's surprising.",
+    "That's a useful way to see it."
+  ],
+  "audience_plural": [
+    "everyday users and whole teams"
+  ],
+  "affirmation": [
+    "I hear that.",
+    "That tracks."
+  ],
+  "pushback_transition": [
+    "wait, let me argue the other side of this",
+    "let me throw a wrench in that for a second",
+    "okay, but I want to question that",
+    "let me take the other side for a moment",
+    "I'd argue with that a little"
+  ],
+  "ponder_lead": [
+    "Let me leave you with one more angle."
   ]
 }

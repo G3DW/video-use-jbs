@@ -8,7 +8,7 @@ which speaker NotebookLM happened to diarize first that day.
 Chains:
   1. helpers/transcribe.py   — diarized Scribe transcription of the raw audio
   2. detect_speaker_gender.py — pitch-classifies speaker_0/speaker_1 as male/female
-  3. voice_dialogue.py        — regenerates the dialogue via ElevenLabs (eleven_v3,
+  3. voice_dialogue.py        — regenerates the dialogue via ElevenLabs (eleven_v4_turbo,
                                  emotion tags, mastering chain) with the correct
                                  --male-speaker/--female-speaker assignment
 
@@ -72,7 +72,7 @@ def main():
     parser.add_argument("--output", required=True, help="Final mastered narration mp3 path")
     parser.add_argument("--male-voice-id", default=DEFAULT_MALE_VOICE_ID)
     parser.add_argument("--female-voice-id", default=DEFAULT_FEMALE_VOICE_ID)
-    parser.add_argument("--model-id", default="eleven_v3")
+    parser.add_argument("--model-id", default="eleven_v4_turbo")
     parser.add_argument("--speed", type=float, default=1.1)
     parser.add_argument("--transcript", default=None,
                          help="Reuse an already-transcribed (optionally humanized) transcript JSON "
@@ -83,6 +83,8 @@ def main():
                          help="Reuse an already-computed speaker_map.json instead of re-running pitch "
                               "detection. Pairs with --transcript — both come from the same Stage 1 run.")
     args = parser.parse_args()
+    import approval_guard
+    approval_guard.require_approval("regenerate_dialogue.py")
 
     audio_path = Path(args.audio).resolve()
     out_dir = Path(args.out_dir).resolve()

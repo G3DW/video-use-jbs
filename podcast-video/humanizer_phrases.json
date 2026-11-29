@@ -1,8 +1,9 @@
 {
   "_readme": "Phrase bank for humanize_transcript.py. Each key is a category; 'detect' is a list of case-insensitive regex patterns matched against the raw NotebookLM transcript text (matches are resolved earliest-first, no overlaps); 'alternatives' is the rotation pool a replacement is drawn from. 'template: true' categories use a named capture group ('ask' for cta_outro) that gets spliced into the chosen alternative via {ask} — this preserves the per-episode-specific content (e.g. which comment to leave) while only varying the fixed frame around it. Keep every alternative in the same register as the show: casual, informed, a little wry co-host banter — never formal or robotic, that defeats the point.",
-
   "opening_energizer": {
-    "detect": ["let'?s get into it\\.?"],
+    "detect": [
+      "let'?s get into it\\.?"
+    ],
     "alternatives": [
       "Here we go.",
       "Let's dig in.",
@@ -14,9 +15,10 @@
       "Okay, let's dive in."
     ]
   },
-
   "unpack_transition": {
-    "detect": ["(okay,?\\s+)?let'?s unpack this\\.?"],
+    "detect": [
+      "(okay,?\\s+|so\\s+)?let'?s unpack (this|that)\\.?"
+    ],
     "alternatives": [
       "Right, let's dig in.",
       "Okay, here's where it gets good.",
@@ -28,12 +30,13 @@
       "So let's actually get into it."
     ]
   },
-
   "pushback_transition": {
     "detect": [
       "let me push back( on that)?( for a (second|bit|moment))?",
       "i wanna push back( a bit| on that)?",
-      "i want to push back( a bit| on that)?"
+      "i want to push back( a bit| on that)?",
+      "i have to push back( here| on that)?( a bit| for a (second|moment))?( though)?",
+      "i gotta push back( here| on that)?( a bit)?( though)?"
     ],
     "alternatives": [
       "let me poke a hole in that",
@@ -43,12 +46,18 @@
       "let me throw a wrench in that for a second",
       "I've gotta push back here though",
       "wait, let me argue the other side of this",
-      "okay, let me be the skeptic for a second"
+      "okay, let me be the skeptic for a second",
+      "okay, but I want to question that",
+      "hang on, I'm not sure that holds up",
+      "let me take the other side for a moment",
+      "I'd argue with that a little",
+      "okay, but is that really true"
     ]
   },
-
   "bridge_transition": {
-    "detect": ["which brings us (directly )?to"],
+    "detect": [
+      "which brings us (directly )?to"
+    ],
     "alternatives": [
       "That leads right into",
       "Which rolls into",
@@ -59,9 +68,10 @@
       "So that pushes us toward"
     ]
   },
-
   "meaning_pivot": {
-    "detect": ["so what does this all mean( for you)?\\??"],
+    "detect": [
+      "so what does this all mean( for you)?\\??"
+    ],
     "alternatives": [
       "So bottom line, what do you actually do with this?",
       "Okay, so how does this hit your day-to-day?",
@@ -72,9 +82,10 @@
       "So what's the real-world play here?"
     ]
   },
-
   "closer": {
-    "detect": ["something to mull over", "something to think about"],
+    "detect": [
+      "something (for you )?to (mull over|think about|chew on)( today)?\\.?"
+    ],
     "alternatives": [
       "Food for thought.",
       "Chew on that for a bit.",
@@ -83,37 +94,184 @@
       "Worth turning over in your head.",
       "That's the thread to pull on.",
       "Make of that what you will.",
-      "Something worth sitting with."
+      "Something worth sitting with.",
+      "That's the question to keep in your pocket.",
+      "Not a bad thing to turn over on your next walk.",
+      "Worth a few minutes of your own thinking.",
+      "Leave that one rattling around for a bit.",
+      "I'd keep that one in the back of your mind."
     ]
   },
-
   "audience_address": {
     "detect": [
-      "(you,\\s*)?(the\\s+)?solo creators? or (a\\s+)?small business owners?"
+      "(you,\\s*)?(a\\s+|the\\s+)?solo creator(\\s+or|\\s+and)\\s+(a\\s+)?small[- ]business( owner)?\\b",
+      "(you,\\s*)?(whether\\s+(you'?re|that'?s)\\s+)?(a\\s+)?(solo|one-person)[^.,;?!]{0,25}(or|with)\\s+(a\\s+)?(lean|small)\\s+(team|crew)(\\s+behind you)?",
+      "(you,\\s*)?the independent operators?"
     ],
     "alternatives": [
-      "you, running things solo or with a lean team",
-      "you, whether you're a one-person shop or a small team",
-      "you, the independent operator",
-      "you, if you're building this largely on your own",
-      "you, running lean without a big team behind you",
-      "you, whether that's solo or a small crew"
+      "you, whether this is all new or you've been at it a while",
+      "you, wherever you're starting from",
+      "you, whether you're just getting started or already knee-deep in it",
+      "anyone listening who isn't sure where to begin",
+      "you, no matter how technical you are",
+      "you, whether you work alone or on a team of thousands",
+      "you, whether you're curious or already building",
+      "you, whatever your role or company size",
+      "everyone listening, technical or not",
+      "you, if you're trying to make sense of all this"
     ]
   },
-
+  "audience_plural": {
+    "detect": [
+      "solo creators(\\s+or|\\s+and)\\s+small[- ]business(es| owners)"
+    ],
+    "alternatives": [
+      "people at companies of every size",
+      "individuals and teams alike",
+      "people in all kinds of roles",
+      "everyday users and whole teams",
+      "people just getting started and people already building"
+    ]
+  },
+  "mission_lead": {
+    "detect": [
+      "(and )?our mission( here| for today| for this episode| for (this morning'?s?|today'?s) deep[- ]dive)?( today)? is to"
+    ],
+    "alternatives": [
+      "the goal today is to",
+      "what we're after today is to",
+      "here's what we want to do:",
+      "we're here to",
+      "what we want out of this is to",
+      "the plan is to",
+      "today we want to",
+      "what we're trying to do is",
+      "the aim today is to",
+      "by the end we want to"
+    ]
+  },
+  "hype_phrase": {
+    "detect": [
+      "cut (straight )?(through|past) (all )?(of )?(that|the|this) (viral |benchmark |marketing )?hype",
+      "strip away (all )?(of )?(the|that) (viral |benchmark )?hype"
+    ],
+    "alternatives": [
+      "see what's real underneath the buzz",
+      "separate what's real from what's marketing",
+      "sort the signal from the noise",
+      "get past the headlines",
+      "figure out what actually holds up",
+      "look at what this really does",
+      "find the useful part",
+      "look past the loud claims"
+    ]
+  },
+  "deep_dive_ref": {
+    "detect": [
+      "(this morning'?s?|today'?s) (morning )?deep[- ]dive",
+      "this deep[- ]dive"
+    ],
+    "alternatives": [
+      "today's episode",
+      "today's conversation",
+      "this episode",
+      "today's discussion",
+      "today's session"
+    ]
+  },
+  "deep_dive_verb": {
+    "detect": [
+      "we(?:'re| are) (?:doing|taking|going on) a deep[- ]dive (?:into|on)"
+    ],
+    "alternatives": [
+      "we're digging into",
+      "we're looking closely at",
+      "we're getting into",
+      "we're going through",
+      "we're taking a close look at"
+    ]
+  },
+  "time_of_day": {
+    "detect": [
+      "good morning,?"
+    ],
+    "alternatives": [
+      "Hey,",
+      "Welcome in,",
+      "Hi,"
+    ]
+  },
+  "ponder_lead": {
+    "detect": [
+      "(?:which\\s+)?(?:kind of\\s+)?leaves\\s+(?:us|me|you)\\s+with(?:\\s+[a-z'-]+){1,6}?\\s+to\\s+(?:mull over|ponder|chew on|think about|consider|sit with)(?:\\s+(?:this morning|today|over))*\\.?"
+    ],
+    "alternatives": [
+      "Here's something to take with you.",
+      "One last question before we go.",
+      "Here's what I'd leave you thinking about.",
+      "Before we wrap up, a question for you.",
+      "So here's the thing to carry out of this one.",
+      "Here's the question I can't shake.",
+      "Let me leave you with one more angle.",
+      "One more thing worth turning over.",
+      "And here's what's still open.",
+      "Something to keep in your head after this."
+    ]
+  },
+  "rundown_signoff": {
+    "detect": [
+      "that'?s (the|your) (quick )?(rundown|breakdown)\\.?"
+    ],
+    "alternatives": [
+      "That's the short version.",
+      "So that's where things stand.",
+      "That's the picture for today.",
+      "That's what matters from today.",
+      "That's the takeaway.",
+      "So that's today's episode in a nutshell.",
+      "That's the gist.",
+      "And that's the lay of the land.",
+      "That covers it.",
+      "That's what you need from this one."
+    ]
+  },
+  "compliment": {
+    "detect": [
+      "that'?s (a |an )?(really )?(great|perfect|fantastic|brilliant|good)( way to put it| analogy| point| comparison)\\.?",
+      "that (is|was) (just )?(wild|insane|incredible)\\.?"
+    ],
+    "alternatives": [
+      "That makes it click.",
+      "I like that framing.",
+      "Okay, that helps.",
+      "That's a useful way to see it.",
+      "Huh, that's surprising.",
+      "That's not what I expected.",
+      "Fair enough.",
+      "That tracks.",
+      "Now that's interesting.",
+      "That changes how I'd look at it."
+    ]
+  },
   "cta_outro": {
     "template": true,
     "detect": [
-      "drop a like,\\s*(?P<ask>.*?),\\s*and subscribe so you don'?t miss tomorrow'?s? episode\\.?\\s*see you next time\\.?"
+      "drop a like,\\s*(?P<ask>.*?),\\s*and subscribe so you don'?t miss (tomorrow'?s?|the next) (episode|one)\\.?\\s*(see you next time|until next time|catch you next time)\\.?",
+      "(?:smash|hit|drop) (?:a )?like,?\\s*(?P<ask>comment[^.]*?),\\s*and (?:hit )?subscribe[^.]*\\.(?:\\s*(?:see you (?:next time|then|soon)|catch you next time|until next time|talk soon)\\.?)?"
     ],
     "alternatives": [
       "If that was useful, smash like, {ask}, and hit subscribe so tomorrow's episode lands in your feed. Catch you next time.",
-      "Give it a like if this helped, {ask}, and subscribe — we're back tomorrow. See you then.",
-      "Enjoyed this one? Drop a like, {ask}, and subscribe so you don't miss the next one. Until next time.",
-      "If this was worth your time, like it, {ask}, and hit that subscribe button for tomorrow's episode. See you soon.",
-      "Like this if it landed, {ask}, and subscribe so tomorrow's drop doesn't slip past you. Catch you next time.",
-      "If you got something out of this, drop a like, {ask}, and subscribe — new episode tomorrow. See you then.",
-      "If this was helpful, go ahead and like it, {ask}, and subscribe so you catch tomorrow's episode. Talk soon."
+      "Give it a like if this helped, {ask}, and follow Joe Builds Systems on all the socials so you don't miss the next one. See you then.",
+      "Enjoyed this one? Subscribe here, follow Joe Builds Systems everywhere else, and {ask}. Until next time.",
+      "If this was worth your time, share it with someone who's been wondering about this, and {ask}. See you soon.",
+      "One ask before you go: {ask}. And if you want more like this, follow Joe Builds Systems on all the socials. Catch you next time.",
+      "If you got something out of this, like it, {ask}, and subscribe, because a new episode is coming. See you then.",
+      "That's it for this one. {ask_cap}, and find Joe Builds Systems on all your social platforms. Talk soon.",
+      "If this helped, hit subscribe, send it to a coworker or a friend who'd use it, and {ask}. Catch you next time.",
+      "Want more of this? Follow Joe Builds Systems on all the socials, subscribe here, and {ask}. See you next time.",
+      "Before you go, {ask}, give it a like if it helped, and follow along on the socials at Joe Builds Systems. Talk soon.",
+      "If you liked this one, like it, share it, and {ask}. We'll be back with a new episode. See you then.",
+      "Thanks for listening. Subscribe if you haven't, follow Joe Builds Systems on all the socials, and {ask}. Until next time."
     ]
   }
 }

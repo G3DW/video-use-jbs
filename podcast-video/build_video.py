@@ -70,7 +70,7 @@ class PodcastVideoBuilder:
             "intro": {
                 "enabled": True,
                 "voice_id": "8579yP6p1e1Pydb8F0dg",
-                "model_id": "eleven_v3",
+                "model_id": "eleven_v4_turbo",
                 "gap_seconds": 0.5,
                 "loudness_i": "-16",
                 "loudness_tp": "-1.5",
@@ -79,7 +79,7 @@ class PodcastVideoBuilder:
             "outro": {
                 "enabled": True,
                 "voice_id": "8579yP6p1e1Pydb8F0dg",
-                "model_id": "eleven_v3",
+                "model_id": "eleven_v4_turbo",
                 "gap_seconds": 0.5,
                 "loudness_i": "-16",
                 "loudness_tp": "-1.5",
@@ -834,6 +834,10 @@ def main():
     parser.add_argument("--no-outro", action="store_true", help="Skip the outro step entirely")
 
     args = parser.parse_args()
+
+    import approval_guard
+
+    approval_guard.require_approval("build_video.py")
 
     builder = PodcastVideoBuilder(config_path=args.config)
     success = builder.run(

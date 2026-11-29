@@ -23,7 +23,7 @@ clips.json is a list of clip specs:
       "slug": "cheaper-per-token",
       "start": 134.9, "end": 189.1,            # absolute seconds in the episode's final video
       "headline": "Cheaper per token is not cheaper per task",
-      "cards": [
+      "cards": [   # any card may add "logo": "Claude" (library tool name/alias) for a real logo tile on its corner
         {"type": "stat", "at": 158.2, "dur": 5.5, "value": "$7.60",
          "label": "Average cost per task (Artificial Analysis)", "tag": "MAX EFFORT"},
         {"type": "stat-dual", "at": ..., "dur": ..., "valueA": "$2", "labelA": "...", "valueB": "$10", "labelB": "..."},
@@ -44,11 +44,16 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 from generate_broll import THEME, esc, q  # noqa: E402
+from logo_lookup import stage_logo  # noqa: E402
+
+WORK_PUBLIC = None   # set by make_clip(); cards with a "logo" stage it into <work>/public/logos/
+LOGO_SIZE = 120
 
 CFG = json.loads((HERE / "shorts_config.json").read_text())
 ASSETS = (HERE / CFG["assets"]["dir"]).resolve()   # the one canonical assets folder
@@ -207,6 +212,12 @@ def card_html_and_gsap(c, idx, t0):
     cid = f"card-{idx + 1}"
     accent = c.get("accent", idx % 5)
     inner, parts = CARD_BUILDERS[c["type"]](c, cid, accent)
+    logo_rel = stage_logo(c["logo"], WORK_PUBLIC, c.get("logo_style", "flat-glow")) if c.get("logo") and WORK_PUBLIC else None
+    if logo_rel:
+        # real library tile straddling the panel's top-right corner (clear of the centred value/label text)
+        inner += (f'<img id="{cid}-logo" src="{esc(logo_rel)}" alt="{esc(c["logo"])}" style="position:absolute; '
+                  f'left:{LEFT + COL_W - LOGO_SIZE - 24}px; top:{CARD_TOP - LOGO_SIZE // 2}px; height:{LOGO_SIZE}px; width:auto; '
+                  f'transform:scale(0); transform-origin:center; filter:drop-shadow(0 10px 24px rgba(0,0,0,0.5));" />')
     start = q(c["at"] - t0, FPS)
     dur = c.get("dur", 5.0)
     end = q(start + dur, FPS)
@@ -224,6 +235,8 @@ def card_html_and_gsap(c, idx, t0):
         extra = ", scale:0.6" if part in ("value", "a", "b") and c["type"] in ("stat", "stat-dual") else ""
         reset = ", scale:1" if extra else ""
         g.append(f"          tl.fromTo('#{cid}-{part}', {{opacity:0{extra}}}, {{opacity:1{reset}, duration:0.35, ease:'{ease}'}}, {at});")
+    if logo_rel:
+        g.append(f"          tl.fromTo('#{cid}-logo', {{scale:0}}, {{scale:1, duration:0.32, ease:'back.out(2)'}}, {q(start + 0.3, FPS)});")
     if c["type"] == "steps":
         for i, s in enumerate(c["steps"]):
             sat = q(max(start + 0.2, s["at"] - t0 - 0.1), FPS)
@@ -414,6 +427,8 @@ def validate_spec(spec, all_words, episode_end=None):
             continue
         if not (start <= c["at"] <= end):
             errors.append(f"card {i + 1}: at={c['at']} is outside the clip {start}-{end}")
+        if c.get("logo") and not stage_logo(c["logo"], Path(tempfile.gettempdir()) / "logo-check"):
+            warnings.append(f"card {i + 1}: logo '{c['logo']}' is not in the library, it will be left out")
         if c["at"] + c.get("dur", 5.0) > end + 0.5:
             warnings.append(f"card {i + 1} runs past the end of the clip")
     return errors, warnings
@@ -479,6 +494,8 @@ def make_clip(episode_dir, spec, args):
     print(f"[info] {slug}: {len(words)} words, spoken {spoken_dur:.1f}s + CTA {CTA_DUR}s = {total:.1f}s")
 
     public = stage_work(work)
+    global WORK_PUBLIC
+    WORK_PUBLIC = public
     (public / "index.html").write_text(build_html(spec, words, t0, spoken_dur, round(total, 3)))
     print(f"[done] wrote {public / 'index.html'}")
 
@@ -495,8 +512,12 @@ def make_clip(episode_dir, spec, args):
         return None
 
     video = work / "video.mp4"
-    env = {**os.environ, "PRODUCER_BROWSER_GPU_MODE": "hardware"}
-    run(["npx", "hyperframes", "render", "public", "--skill=talking-head-recut", "-o", "video.mp4", "--fps", str(FPS)],
+    # off = extracted source frames are deleted when the render ends instead of piling up in $TMPDIR
+    env = {**os.environ, "PRODUCER_BROWSER_GPU_MODE": "hardware", "HYPERFRAMES_EXTRACT_CACHE_DIR": "off"}
+    free_gb = shutil.disk_usage(str(work)).free / 1e9
+    if free_gb < 3:
+        sys.exit(f"[error] only {free_gb:.1f} GB free; a short needs ~3 GB of scratch space. Free space and rerun.")
+    run(["npx", "hyperframes", "render", "public", "--skill=talking-head-recut", "-o", "video.mp4", "--fps", str(FPS), "--include-outside-files"],
         cwd=str(work), env=env)
     out = out_dir / f"{slug}.mp4"
     run(["ffmpeg", "-y", "-v", "error", "-i", str(video), "-i", str(audio), "-map", "0:v:0", "-map", "1:a:0",

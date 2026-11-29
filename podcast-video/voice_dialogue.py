@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Voice Dialogue Builder — regenerates a diarized transcript through ElevenLabs
-text-to-dialogue (eleven_v3) with per-speaker voice IDs, then runs a podcast
+text-to-dialogue (eleven_v4_turbo) with per-speaker voice IDs, then runs a podcast
 mastering chain (compression, EQ, de-ess, two-pass loudness normalization).
 
 Input is a Scribe transcript JSON (with speaker_id/audio_event words, as
@@ -236,7 +236,7 @@ def main():
     parser.add_argument("--female-speaker", default="speaker_1")
     parser.add_argument("--out-dir", required=True, help="Working dir for batch mp3s")
     parser.add_argument("--output", required=True, help="Final mastered mp3 path")
-    parser.add_argument("--model-id", default="eleven_v3")
+    parser.add_argument("--model-id", default="eleven_v4_turbo")
     parser.add_argument("--stability", type=float, default=0.3)
     parser.add_argument("--speed", type=float, default=1.1)
     parser.add_argument("--no-master", action="store_true", help="Skip the mastering chain")
@@ -245,6 +245,8 @@ def main():
     parser.add_argument("--loudness-lra", default="11", help="Target loudness range (LU)")
     parser.add_argument("--timeout", type=int, default=280)
     args = parser.parse_args()
+    import approval_guard
+    approval_guard.require_approval("voice_dialogue.py")
 
     api_key = os.environ.get("ELEVENLABS_API_KEY")
     if not api_key:

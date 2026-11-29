@@ -24,7 +24,7 @@
   },
   "text": {
     "kicker": "DAILY AI PULSE",
-    "cta_title": "Full episode on YouTube",
+    "cta_title": "Full video in bio",
     "cta_sub": "Daily AI Pulse · joeBuildsSystems"
   },
   "output": {
@@ -37,7 +37,7 @@
     "hashtags_min": 3,
     "hashtags_max": 6,
     "front_load_chars": 125,
-    "episode_link_placeholder": "[PASTE YOUTUBE EPISODE LINK]"
+    "cta_line": "Full video in bio"
   },
   "cover": {
     "platform": "tiktok",

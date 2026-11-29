@@ -5,7 +5,7 @@ podcast episode: an intro title card (burned in for the spoken intro, fading
 out right as the dialogue starts), speaker-isolated karaoke captions (burned
 in for the dialogue, one speaker's turn visible at a time, teal highlight box
 per active word), and hand-authored B-roll cards (topic-marker / stat /
-stat-warning / stat-dual / quote / thesis / outro / icon-badge / chat-sim),
+stat-warning / stat-dual / quote / thesis / outro / icon-badge / logo-badge / chat-sim),
 all in the established JBS "jbs-custom" theme.
 
 This is the reusable form of the one-off generator scripts first written for
@@ -58,6 +58,9 @@ import sys
 from pathlib import Path
 
 SKILL_DIR = Path(__file__).resolve().parent
+sys.path.insert(0, str(SKILL_DIR))
+from logo_lookup import stage_logo, MISSES as LOGO_MISSES  # noqa: E402
+PUBLIC_DIR = None  # set by build(); logo-badge cards stage library logos into <PUBLIC_DIR>/logos/
 ASSETS_DIR = SKILL_DIR / "hf-broll-assets"
 
 TITLE_KICKER_TEMPLATE = "DAILY AI PULSE · {date}"
@@ -238,7 +241,7 @@ def stage(args):
         storyboard_path.write_text(json.dumps(skeleton, indent=2))
         print(f"[info] wrote storyboard skeleton ({args.format}, {W}x{H}) -> {storyboard_path}")
         print("[info] now hand-author cards[] (topic-marker / stat / stat-warning / "
-              "stat-dual / quote / thesis / outro / icon-badge / chat-sim) before "
+              "stat-dual / quote / thesis / outro / icon-badge / logo-badge / chat-sim) before "
               "running --build")
 
 
@@ -594,6 +597,52 @@ def build_icon_badge(card, accent, W, H=1080):
 </div>'''
 
 
+def build_logo_badge(card, accent, W, H=1080):
+    """Real tool logo(s) from the JBS styled logo library popping in over the live
+    video (not a takeover), for the moment a tool is named. Placed where the frame
+    has the most open room: one tool = middle right; two tools = first on middle
+    left, second on middle right (list order = reading order, e.g. "A vs B").
+    contentHints: tool (name or alias, e.g. "Claude", "n8n") OR tools (list, MAX 2),
+    style (flat-glow default; side-profile / side-lean-forward / side-lean-back /
+    float-tilt), size (px height of each tile, default 170), wordmark (true =
+    free-standing wordmark), x/y (px center, single tool only; default middle right).
+    A tool that is not in the library is left out (never fetched or redrawn); if
+    none resolve the card renders nothing and is listed in the build warnings."""
+    cid = card["id"]
+    h = card["contentHints"]
+    tools = [t for t in (h.get("tools") or [h.get("tool")]) if t][:2]
+    size = h.get("size", 170)
+    margin = 150  # px from the frame edge to the tile centre
+    got = []
+    for t in tools:
+        rel = stage_logo(t, PUBLIC_DIR, h.get("style", "flat-glow"), bool(h.get("wordmark")))
+        if rel:
+            got.append((t, rel))
+    card["_logos"] = [t for t, _ in got]
+    if not got:
+        return f'''<div class="card" data-card-id="{cid}"><div class="root"></div></div>'''
+    cy = h.get("y", H // 2)
+    if len(tools) == 2:
+        # keep each tool on its own side even when the other one is missing from the library
+        centers = {tools[0]: margin, tools[1]: W - margin}
+    else:
+        centers = {tools[0]: h.get("x", W - margin)}
+    imgs, css = [], []
+    for i, (t, rel) in enumerate(got):
+        cx = centers[t]
+        imgs.append(f'    <img class="logo-pop" id="{cid}-logo{i}" src="{esc(rel)}" alt="{esc(t)}" style="left:{cx - size * 1.5}px; top:{cy - size / 2}px;" />')
+    return f'''<div class="card" data-card-id="{cid}">
+  <style>
+    .card[data-card-id="{cid}"] .root {{ width:100%; height:100%; position:relative; }}
+    .card[data-card-id="{cid}"] .logo-pop {{ position:absolute; height:{size}px; width:{size * 3}px; object-fit:contain;
+      transform:scale(0); transform-origin:center; filter:drop-shadow(0 10px 24px rgba(0,0,0,0.45)); }}
+  </style>
+  <div class="root">
+{chr(10).join(imgs)}
+  </div>
+</div>'''
+
+
 def build_chat_sim(card, accent, W, H):
     """Fullscreen cutaway: dark radial-gradient background, one or two avatar
     circles (icon library), an optional 'typing' speech bubble on the active
@@ -658,6 +707,7 @@ BUILDERS = {
     "thesis": build_thesis,
     "outro": build_outro,
     "icon-badge": build_icon_badge,
+    "logo-badge": build_logo_badge,
     "chat-sim": build_chat_sim,
     "slide-cutaway": build_slide_cutaway,
 }
@@ -702,6 +752,10 @@ def card_gsap(card, fps):
     elif arch == "icon-badge":
         lines.append(f"          tl.fromTo('.card[data-card-id=\"{cid}\"] #{cid}-badge', {{scale:0}}, {{scale:1, duration:0.3, ease:'back.out(2.2)'}}, {q(start+0.05, fps)});")
         lines.append(f"          tl.to('.card[data-card-id=\"{cid}\"] #{cid}-badge', {{scale:0, duration:0.2, ease:'power2.in'}}, {fade_out_start});")
+    elif arch == "logo-badge":
+        for i in range(len(card.get("_logos", []))):
+            lines.append(f"          tl.fromTo('.card[data-card-id=\"{cid}\"] #{cid}-logo{i}', {{scale:0}}, {{scale:1, duration:0.32, ease:'back.out(2)'}}, {q(start+0.05+0.12*i, fps)});")
+            lines.append(f"          tl.to('.card[data-card-id=\"{cid}\"] #{cid}-logo{i}', {{scale:0, duration:0.2, ease:'power2.in'}}, {fade_out_start});")
     elif arch == "chat-sim":
         h = card["contentHints"]
         if h.get("leftAvatar"):
@@ -891,6 +945,8 @@ def build(args):
     if not storyboard_path.exists():
         sys.exit(f"[error] {storyboard_path} not found — run --stage first, then author cards[]")
 
+    global PUBLIC_DIR
+    PUBLIC_DIR = project / "public"
     storyboard = json.loads(storyboard_path.read_text())
     comp = storyboard["composition"]
     fps, W, H, dur = comp["fps"], comp["width"], comp["height"], comp["durationSeconds"]
@@ -1025,7 +1081,11 @@ def build(args):
             ["npx", "hyperframes", "render", "public", "--skill=talking-head-recut",
              "-o", "output.mp4", "--fps", str(fps)],
             cwd=str(project), check=True,
-            env={**__import__("os").environ, "PRODUCER_BROWSER_GPU_MODE": "hardware"},
+            # HYPERFRAMES_EXTRACT_CACHE_DIR=off: the default cache keeps every extracted
+            # source frame in $TMPDIR forever (1.5 GB after one episode); off = frames live
+            # in the render's work dir and are deleted when it ends.
+            env={**__import__("os").environ, "PRODUCER_BROWSER_GPU_MODE": "hardware",
+                 "HYPERFRAMES_EXTRACT_CACHE_DIR": "off"},
         )
         print(f"[done] rendered -> {project / 'output.mp4'}")
 

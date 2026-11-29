@@ -1,4 +1,4 @@
-"""Transcribe a video with ElevenLabs Scribe.
+"""Transcribe a video with ElevenLabs Scribe (default) or locally with whisper.cpp (--engine local).
 
 Extracts mono 16kHz audio via ffmpeg, uploads to Scribe with verbatim +
 diarize + audio events + word-level timestamps, writes the full response
@@ -94,6 +94,7 @@ def transcribe_one(
     language: str | None = None,
     num_speakers: int | None = None,
     verbose: bool = True,
+    engine: str = "scribe",
 ) -> Path:
     """Transcribe a single video. Returns path to transcript JSON.
 
@@ -112,13 +113,20 @@ def transcribe_one(
         print(f"  extracting audio from {video.name}", flush=True)
 
     t0 = time.time()
-    with tempfile.TemporaryDirectory() as tmp:
-        audio = Path(tmp) / f"{video.stem}.wav"
-        extract_audio(video, audio)
-        size_mb = audio.stat().st_size / (1024 * 1024)
+    if engine == "local":
+        # Free, on-device: whisper.cpp + pitch diarization, Scribe-shaped output.
+        from transcribe_local import transcribe_local
         if verbose:
-            print(f"  uploading {video.stem}.wav ({size_mb:.1f} MB)", flush=True)
-        payload = call_scribe(audio, api_key, language, num_speakers)
+            print(f"  transcribing {video.name} locally (whisper.cpp)", flush=True)
+        payload = transcribe_local(video, num_speakers or 2, language or "en")
+    else:
+        with tempfile.TemporaryDirectory() as tmp:
+            audio = Path(tmp) / f"{video.stem}.wav"
+            extract_audio(video, audio)
+            size_mb = audio.stat().st_size / (1024 * 1024)
+            if verbose:
+                print(f"  uploading {video.stem}.wav ({size_mb:.1f} MB)", flush=True)
+            payload = call_scribe(audio, api_key, language, num_speakers)
 
     out_path.write_text(json.dumps(payload, indent=2))
     dt = time.time() - t0
@@ -133,7 +141,7 @@ def transcribe_one(
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description="Transcribe a video with ElevenLabs Scribe")
+    ap = argparse.ArgumentParser(description="Transcribe a video (local whisper.cpp by default, or ElevenLabs Scribe)")
     ap.add_argument("video", type=Path, help="Path to video file")
     ap.add_argument(
         "--edit-dir",
@@ -153,6 +161,14 @@ def main() -> None:
         default=None,
         help="Optional number of speakers when known. Improves diarization accuracy.",
     )
+    ap.add_argument(
+        "--engine",
+        choices=["scribe", "local"],
+        default=os.environ.get("TRANSCRIBE_ENGINE", "scribe"),
+        help="scribe = ElevenLabs Scribe (default; real diarization, sharper timings, audio events); "
+             "local = whisper.cpp + pitch diarization (free, but flips speakers mid-sentence, "
+             "see 2026-10-11). Env TRANSCRIBE_ENGINE sets the default.",
+    )
     args = ap.parse_args()
 
     video = args.video.resolve()
@@ -160,7 +176,7 @@ def main() -> None:
         sys.exit(f"video not found: {video}")
 
     edit_dir = (args.edit_dir or (video.parent / "edit")).resolve()
-    api_key = load_api_key()
+    api_key = load_api_key() if args.engine == "scribe" else ""
 
     transcribe_one(
         video=video,
@@ -168,6 +184,7 @@ def main() -> None:
         api_key=api_key,
         language=args.language,
         num_speakers=args.num_speakers,
+        engine=args.engine,
     )
 
 

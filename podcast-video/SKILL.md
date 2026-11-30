@@ -658,6 +658,10 @@ This process was established 2026-08-06 after generating title options manually 
 
 **Author real chapters + description — mandatory, every episode:** after `build_video.py` finishes, read `edit/transcript.md` (and `edit/subtitles.srt` for exact timestamps) and hand-write real chapter titles into both `edit/chapters.txt` and the Chapter Timestamps block in `edit/youtube-info.md`. Also sanity-check the auto-drafted Description section there (pulled from `brief.md`) and tighten it. Skipping this step is what produced placeholder-only `youtube-info.md` files for the 2026-07-27 and 2026-07-29 episodes — don't let it happen again.
 
+**No `<` or `>` (added 2026-11-30):** YouTube rejects them in titles and descriptions, so
+chapter titles, the description, title options and tags must not contain either one, arrows
+included (`->`, `>`). Use `→`, `➡️` or words.
+
 ## Troubleshooting
 
 ### "No audio file found"

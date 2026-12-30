@@ -51,6 +51,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 from generate_broll import THEME, esc, q  # noqa: E402
 from logo_lookup import stage_logo  # noqa: E402
+from scene_video import HYPERFRAMES  # noqa: E402
 
 WORK_PUBLIC = None   # set by make_clip(); cards with a "logo" stage it into <work>/public/logos/
 LOGO_SIZE = 120
@@ -496,7 +497,20 @@ def make_clip(episode_dir, spec, args):
     public = stage_work(work)
     global WORK_PUBLIC
     WORK_PUBLIC = public
-    (public / "index.html").write_text(build_html(spec, words, t0, spoken_dur, round(total, 3)))
+    board_path = episode_dir / "hf-broll" / "storyboard.json"
+    board = json.loads(board_path.read_text()) if board_path.exists() else {}
+    if board.get("style") == "scenes":
+        # Scene-style episode: the clip reuses the approved scenes, laid out vertically.
+        import scene_video
+        every = [{"start": w["start"], "text": w["text"]} for w in transcript["words"] if w.get("type") == "word"]
+        page = scene_video.portrait_html(
+            episode_dir, board, every, caption_chunks(words), t0, round(spoken_dur, 3), round(total, 3), spec["headline"],
+            spec.get("cta_title", CFG["text"]["cta_title"]), spec.get("cta_sub", CFG["text"]["cta_sub"]), public)
+        if spec.get("cards"):
+            print(f"[info] {slug}: scene-style episode, the spec's cards are not used")
+    else:
+        page = build_html(spec, words, t0, spoken_dur, round(total, 3))
+    (public / "index.html").write_text(page)
     print(f"[done] wrote {public / 'index.html'}")
 
     audio = work / "audio.m4a"
@@ -506,7 +520,7 @@ def make_clip(episode_dir, spec, args):
          "-c:a", "aac", "-b:a", "192k", str(audio)])
 
     if args.snapshots:
-        run(["npx", "hyperframes", "snapshot", "public", "--at", args.snapshots], cwd=str(work))
+        run(["npx", "--yes", HYPERFRAMES, "snapshot", "public", "--at", args.snapshots], cwd=str(work))
         print(f"[done] snapshots in {public / 'snapshots'}")
     if args.no_render:
         return None
@@ -517,7 +531,7 @@ def make_clip(episode_dir, spec, args):
     free_gb = shutil.disk_usage(str(work)).free / 1e9
     if free_gb < 3:
         sys.exit(f"[error] only {free_gb:.1f} GB free; a short needs ~3 GB of scratch space. Free space and rerun.")
-    run(["npx", "hyperframes", "render", "public", "--skill=talking-head-recut", "-o", "video.mp4", "--fps", str(FPS), "--include-outside-files"],
+    run(["npx", "--yes", HYPERFRAMES, "render", "public", "-o", "video.mp4", "--fps", str(FPS), "--include-outside-files"],
         cwd=str(work), env=env)
     out = out_dir / f"{slug}.mp4"
     run(["ffmpeg", "-y", "-v", "error", "-i", str(video), "-i", str(audio), "-map", "0:v:0", "-map", "1:a:0",

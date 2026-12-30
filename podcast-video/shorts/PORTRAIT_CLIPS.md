@@ -8,6 +8,14 @@ Why not crop the YouTube video: its cards and captions are burned in at 1920x108
 off in 9:16. `generate_broll.py`'s `portrait` preset only moves card positions; its captions and
 card layouts are still landscape. `portrait_clip.py` is a separate, portrait-native renderer.
 
+## Scene-style episodes (default since 2026-12-30)
+
+If `hf-broll/storyboard.json` has `"style": "scenes"`, the clip reuses the episode's approved
+scenes, laid out vertically by `scene_video.py`. Write only `slug`, `start`, `end`, `headline` and
+`cover` per clip: **no `cards`**. Pick windows that start where a scene starts when you can, so a
+clip does not open halfway through one. Snapshot and check the frames as below. The card types in
+this file apply to older episodes only.
+
 ## One source of truth
 
 - **Settings:** `shorts/shorts_config.json` (canvas, clip length bounds, CTA text, asset paths).

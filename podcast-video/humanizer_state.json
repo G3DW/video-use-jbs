@@ -15,47 +15,47 @@
   ],
   "opening_energizer": [
     "Let's break it down.",
-    "Let's dig in.",
+    "Okay, let's dive in.",
+    "Okay, here's the story.",
     "Let's get into the weeds on this.",
-    "Alright, let's go.",
-    "Okay, here's the story.",
-    "Alright, let's get into the details.",
-    "Okay, let's dive in.",
-    "Let's dig in.",
     "Here we go.",
-    "Okay, here's the story.",
-    "Alright, let's get into the details.",
-    "Let's break it down.",
     "Let's dig in.",
     "Okay, let's dive in.",
-    "Alright, let's go.",
     "Okay, here's the story.",
-    "Let's break it down.",
+    "Alright, let's go.",
+    "Here we go.",
+    "Let's get into the weeds on this.",
+    "Okay, let's dive in.",
     "Let's dig in.",
+    "Alright, let's go.",
     "Alright, let's get into the details.",
-    "Okay, let's dive in."
+    "Here we go.",
+    "Let's get into the weeds on this.",
+    "Let's dig in.",
+    "Okay, let's dive in.",
+    "Alright, let's go."
   ],
   "cta_outro": [
-    "If you liked this one, like it, share it, and {ask}. We'll be back with a new episode. See you then.",
-    "If this was worth your time, share it with someone who's been wondering about this, and {ask}. See you soon.",
-    "If this helped, hit subscribe, send it to a coworker or a friend who'd use it, and {ask}. Catch you next time.",
-    "Give it a like if this helped, {ask}, and follow Joe Builds Systems on all the socials so you don't miss the next one. See you then.",
-    "That's it for this one. {ask_cap}, and find Joe Builds Systems on all your social platforms. Talk soon.",
+    "Thanks for listening. Subscribe if you haven't, follow Joe Builds Systems on all the socials, and {ask}. Until next time.",
+    "Enjoyed this one? Subscribe here, follow Joe Builds Systems everywhere else, and {ask}. Until next time.",
     "If you liked this one, like it, share it, and {ask}. We'll be back with a new episode. See you then.",
     "Before you go, {ask}, give it a like if it helped, and follow along on the socials at Joe Builds Systems. Talk soon.",
     "Want more of this? Follow Joe Builds Systems on all the socials, subscribe here, and {ask}. See you next time.",
-    "If this was worth your time, share it with someone who's been wondering about this, and {ask}. See you soon.",
     "If that was useful, smash like, {ask}, and hit subscribe so tomorrow's episode lands in your feed. Catch you next time.",
-    "Give it a like if this helped, {ask}, and follow Joe Builds Systems on all the socials so you don't miss the next one. See you then.",
-    "If you got something out of this, like it, {ask}, and subscribe, because a new episode is coming. See you then.",
-    "If this helped, hit subscribe, send it to a coworker or a friend who'd use it, and {ask}. Catch you next time.",
-    "That's it for this one. {ask_cap}, and find Joe Builds Systems on all your social platforms. Talk soon.",
-    "Enjoyed this one? Subscribe here, follow Joe Builds Systems everywhere else, and {ask}. Until next time.",
-    "Give it a like if this helped, {ask}, and follow Joe Builds Systems on all the socials so you don't miss the next one. See you then.",
-    "If you liked this one, like it, share it, and {ask}. We'll be back with a new episode. See you then.",
     "Thanks for listening. Subscribe if you haven't, follow Joe Builds Systems on all the socials, and {ask}. Until next time.",
     "One ask before you go: {ask}. And if you want more like this, follow Joe Builds Systems on all the socials. Catch you next time.",
-    "If this helped, hit subscribe, send it to a coworker or a friend who'd use it, and {ask}. Catch you next time."
+    "If this helped, hit subscribe, send it to a coworker or a friend who'd use it, and {ask}. Catch you next time.",
+    "Enjoyed this one? Subscribe here, follow Joe Builds Systems everywhere else, and {ask}. Until next time.",
+    "Before you go, {ask}, give it a like if it helped, and follow along on the socials at Joe Builds Systems. Talk soon.",
+    "That's it for this one. {ask_cap}, and find Joe Builds Systems on all your social platforms. Talk soon.",
+    "One ask before you go: {ask}. And if you want more like this, follow Joe Builds Systems on all the socials. Catch you next time.",
+    "Thanks for listening. Subscribe if you haven't, follow Joe Builds Systems on all the socials, and {ask}. Until next time.",
+    "If this was worth your time, share it with someone who's been wondering about this, and {ask}. See you soon.",
+    "Give it a like if this helped, {ask}, and follow Joe Builds Systems on all the socials so you don't miss the next one. See you then.",
+    "If that was useful, smash like, {ask}, and hit subscribe so tomorrow's episode lands in your feed. Catch you next time.",
+    "If this helped, hit subscribe, send it to a coworker or a friend who'd use it, and {ask}. Catch you next time.",
+    "Want more of this? Follow Joe Builds Systems on all the socials, subscribe here, and {ask}. See you next time.",
+    "That's it for this one. {ask_cap}, and find Joe Builds Systems on all your social platforms. Talk soon."
   ],
   "unpack_transition": [
     "Let's pull this apart a bit.",
@@ -82,7 +82,8 @@
     "you, running lean without a big team behind you",
     "you, whether you're a one-person shop or a small team",
     "you, whether you work alone or on a team of thousands",
-    "you, no matter how technical you are"
+    "you, no matter how technical you are",
+    "you, wherever you're starting from"
   ],
   "meaning_pivot": [
     "So bottom line, what do you actually do with this?",
@@ -100,7 +101,8 @@
     "And that sets up",
     "That leads right into",
     "Which loops us around to",
-    "So naturally that lands us on"
+    "So naturally that lands us on",
+    "Which rolls into"
   ],
   "deep_dive_ref": [
     "this episode",
@@ -110,23 +112,34 @@
     "Now that's interesting.",
     "That changes how I'd look at it.",
     "Huh, that's surprising.",
-    "That's a useful way to see it."
+    "That's a useful way to see it.",
+    "I like that framing."
   ],
   "audience_plural": [
     "everyday users and whole teams"
   ],
   "affirmation": [
     "I hear that.",
-    "That tracks."
+    "That tracks.",
+    "True.",
+    "Fair."
   ],
   "pushback_transition": [
     "wait, let me argue the other side of this",
     "let me throw a wrench in that for a second",
     "okay, but I want to question that",
     "let me take the other side for a moment",
-    "I'd argue with that a little"
+    "I'd argue with that a little",
+    "hang on, let me stress-test that",
+    "okay, but is that really true",
+    "let me poke a hole in that",
+    "okay but let me challenge that",
+    "okay, let me be the skeptic for a second",
+    "I'd argue with that a little",
+    "let me take the other side for a moment"
   ],
   "ponder_lead": [
-    "Let me leave you with one more angle."
+    "Let me leave you with one more angle.",
+    "One more thing worth turning over."
   ]
 }

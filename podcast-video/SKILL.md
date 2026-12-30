@@ -470,6 +470,12 @@ This is a per-episode judgment call (which moment/expression sells the video)
 the same way B-roll card content is — make it autonomously from the episode
 materials. Do not ask for a separate thumbnail approval.
 
+## Scene-style video (the daily default since 2026-12-30)
+
+Daily episodes use full-screen designed scenes: see `SCENE_TYPES.md` and `scene_video.py`.
+It reuses `generate_broll.py stage` and `finalize`. The card pass below is for older plans
+and one-off card overlays.
+
 ## B-Roll Pass
 
 Once `build_video.py` has produced the final rendered episode, `generate_broll.py` builds a HyperFrames `talking-head-recut` composition on top of it: an intro title card (burned in for the spoken intro, fading out right as the dialogue starts), speaker-isolated karaoke captions (one speaker's turn visible at a time — an interjecting speaker's words never blend with the other's; each active word gets a teal highlight box), and hand-picked B-roll cards (`topic-marker` / `stat` / `stat-warning` / `stat-dual` / `quote` / `thesis` / `outro`), all in the established "jbs-custom" JBS theme. If the episode has a spoken outro (edit/intro_meta.json's `outro_start`), place an `outro` card spanning that segment so the CTA gets an on-screen callout, not just narration. Shared fonts/vendor/logo assets live in `~/.claude/skills/podcast-video/hf-broll-assets/`.

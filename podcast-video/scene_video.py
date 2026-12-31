@@ -484,7 +484,7 @@ CSS = """
 .bubble{position:absolute;padding:30px 44px;border-radius:44px 44px 8px 44px;background:#f5fafc;color:#172c40;font-size:42px;white-space:nowrap}
 .tile{position:absolute;width:118px;height:132px;border-radius:12px;border:3px solid #426476;background:#0c1925;padding:18px 14px}
 .tile i{display:block;height:11px;border-radius:5px;background:#557286;margin-bottom:17px}
-.art{position:absolute;left:0;top:0;width:1920px;height:1080px;object-fit:cover;mask-image:linear-gradient(90deg,transparent 44%,#000 55%)}
+.art{position:absolute;left:0;top:0;width:1920px;height:1080px;object-fit:cover;mask-image:linear-gradient(90deg,transparent 44%,#000 55%),radial-gradient(ellipse 210px 140px at 1754px 106px,transparent 75%,#000 100%);mask-composite:intersect}
 .endlogo{position:absolute;left:760px;top:120px;width:400px;height:400px;background:#c3d6dd;mask:url(images/jbs-monogram.png) center/contain no-repeat}
 .endq{position:absolute;top:555px;width:100%;text-align:center;font-size:96px;line-height:1.15;letter-spacing:-3px}
 .endn{position:absolute;top:820px;width:100%;text-align:center;font:700 38px Nunito;color:#bbd1df}
@@ -581,7 +581,7 @@ PCSS = """
 .bubble{align-self:flex-start;padding:28px 40px;border-radius:42px 42px 8px 42px;background:#f5fafc;color:#172c40;font-size:44px}
 .tiles{display:grid;grid-template-columns:repeat(6,1fr);gap:18px}.tile{height:150px;border-radius:12px;border:3px solid #426476;background:#0c1925;padding:20px 14px}
 .tile i{display:block;height:11px;border-radius:5px;background:#557286;margin-bottom:17px}
-.art{width:900px;height:620px;object-fit:cover;object-position:78% 50%;border-radius:28px;flex:none}
+.art{width:900px;height:620px;object-fit:cover;object-position:78% 50%;border-radius:28px;flex:none;mask-image:radial-gradient(ellipse 160px 110px at 848px 60px,transparent 75%,#000 100%)}
 .cap{position:absolute;left:60px;top:1250px;width:900px;height:240px;display:flex;flex-wrap:wrap;justify-content:center;align-content:center;gap:4px 18px;font-size:70px;line-height:1.18;text-align:center}
 .cta{position:absolute;left:60px;top:560px;width:900px;text-align:center}
 .cta .endlogo{margin:0 auto 60px;width:360px;height:360px;background:#c3d6dd;mask:url(images/jbs-monogram.png) center/contain no-repeat}

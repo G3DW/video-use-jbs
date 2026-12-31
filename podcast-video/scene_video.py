@@ -548,15 +548,15 @@ def write_composition(episode, board, words, duration, public):
 
 # -------------------------------------------------------------------- vertical
 # 1080x1920 clips reuse the episode's scenes, stacked in one column inside the
-# cross-platform safe zone (top 220, bottom 420, left 60, right 120).
+# cross-platform safe zone (top 220, bottom 420, left 110, right 120; tall phones cut ~98px per side).
 PCSS = """
 @font-face{font-family:Nunito;src:url(fonts/Nunito-400-900.woff2);font-weight:400 900}
 *{box-sizing:border-box}body{margin:0;background:#06121d;color:#f7fbff;font:900 52px/1.14 Nunito,sans-serif}
 #root{position:relative;width:1080px;height:1920px;overflow:hidden;background:radial-gradient(ellipse at 60% 38%,#153749,transparent 66%),#06121d}
 .scene{position:absolute;inset:0}em{font-style:normal;color:#4dd9c0}
 .logo{position:absolute;top:232px;right:120px;width:120px;height:120px;z-index:5;background:#c3d6dd;mask:url(images/jbs-monogram.png) center/contain no-repeat}
-.hook{position:absolute;left:60px;top:236px;width:750px;font-size:48px;line-height:1.14;letter-spacing:-1px}
-.col{position:absolute;left:60px;top:420px;width:900px;height:800px;display:flex;flex-direction:column;justify-content:center;gap:30px}
+.hook{position:absolute;left:110px;top:236px;width:700px;font-size:48px;line-height:1.14;letter-spacing:-1px}
+.col{position:absolute;left:110px;top:420px;width:850px;height:800px;display:flex;flex-direction:column;justify-content:center;gap:30px}
 .h{font-size:92px;line-height:1.04;letter-spacing:-3px}.h.big{font-size:88px}.h.small{font-size:70px}
 .sub{font:700 40px/1.3 Nunito;color:#c5d7e2}
 .panel{position:relative;border-radius:28px;overflow:hidden;background:#0c1925;border:2px solid #335166;flex:none}
@@ -581,9 +581,9 @@ PCSS = """
 .bubble{align-self:flex-start;padding:28px 40px;border-radius:42px 42px 8px 42px;background:#f5fafc;color:#172c40;font-size:44px}
 .tiles{display:grid;grid-template-columns:repeat(6,1fr);gap:18px}.tile{height:150px;border-radius:12px;border:3px solid #426476;background:#0c1925;padding:20px 14px}
 .tile i{display:block;height:11px;border-radius:5px;background:#557286;margin-bottom:17px}
-.art{width:900px;height:620px;object-fit:cover;object-position:78% 50%;border-radius:28px;flex:none;mask-image:radial-gradient(ellipse 160px 110px at 848px 60px,transparent 75%,#000 100%)}
-.cap{position:absolute;left:60px;top:1250px;width:900px;height:240px;display:flex;flex-wrap:wrap;justify-content:center;align-content:center;gap:4px 18px;font-size:70px;line-height:1.18;text-align:center}
-.cta{position:absolute;left:60px;top:560px;width:900px;text-align:center}
+.art{width:850px;height:620px;object-fit:cover;object-position:78% 50%;border-radius:28px;flex:none;mask-image:radial-gradient(ellipse 160px 110px at 798px 60px,transparent 75%,#000 100%)}
+.cap{position:absolute;left:110px;top:1250px;width:850px;height:240px;display:flex;flex-wrap:wrap;justify-content:center;align-content:center;gap:4px 18px;font-size:70px;line-height:1.18;text-align:center}
+.cta{position:absolute;left:110px;top:560px;width:850px;text-align:center}
 .cta .endlogo{margin:0 auto 60px;width:360px;height:360px;background:#c3d6dd;mask:url(images/jbs-monogram.png) center/contain no-repeat}
 .cta .h{margin-bottom:30px}
 """

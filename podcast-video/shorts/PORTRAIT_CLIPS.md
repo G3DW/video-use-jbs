@@ -49,15 +49,13 @@ this file apply to older episodes only.
 5. **Look at it:** `--snapshots 3,24,50 --no-render` shows frames before rendering. After rendering,
    pull frames from the MP4 (`ffmpeg -ss <t> -i clip.mp4 -frames:v 1`) and check the cards, the
    caption position and the end card.
-6. **Cover image** (one per clip). Put a `cover` block in each clip's spec (`platform: "tiktok"`,
-   `headline` 6-8 words, `subtitle` 4-6 words, `tagCategory`, `poseDescription`) and run the
-   `jbs-adhoc-cover` skill with it. The tool saves the image to Drive (TikTok Images folder) and
-   sends Joe a Slack message per cover. It returns about 1076x1927 (9:16), which is fine; do not resize.
-   - Pose variety: check the last few covers/thumbnails and pick a clearly different archetype per clip.
-   - Identity check (mandatory): compare each cover's face to the locked reference photo (width, beard
-     length/fullness, forehead height). Compound asks (head turn + big body change + narrowed eyes)
-     drift; keep the head front-facing and change one thing at a time. If a cover drifts, regenerate
-     once with a simpler pose; if it still drifts, ask Joe instead of looping.
+6. **Cover image** (one per clip): an **art cover**, never the portrait layout. Put a `cover` block in each
+   clip's spec (`platform: "tiktok"`, `layout: "graphic"` or `"product"`, a 2-4 word `headline` with at most
+   13 characters per line, the object brief in `poseDescription`, empty `subtitle`, `toolName` only for
+   `product`) and call the `jbs-adhoc-cover` skill with it. The tool saves the image to Drive (TikTok
+   Images folder) and sends Joe a Slack message per cover. It returns about 1076x1927 (9:16); do not resize.
+   - A phone or tablet: use the skill's magenta-screen method (`CommandCenter/scripts/cover-screen.py`).
+   - Use a different object for each clip. Check each at full size for garbled art or cut-off text.
    - Download each cover through the Google Drive API (`download_file_content`, base64) into
      `shorts/<slug>/<slug>-cover.jpg`. The local Drive sync copy is online-only. Download one file per
      call and match results by the returned file id: parallel downloads can overwrite each other's saved result.
@@ -70,7 +68,7 @@ this file apply to older episodes only.
 8. **Check everything:** `check_clip_assets.py --episode-dir <ep>` (mp4 1080x1920 with audio, cover
    9:16, post.md within limits) and `qa-episode` check 4.
 
-Nothing here uploads or posts to TikTok/Instagram. Posting stays manual. (The cover step does send Joe a
+Nothing in this run uploads or posts; Command Center schedules the TikTok posts after the checks pass. (The cover step does send Joe a
 Slack message and write to his Drive, as `jbs-adhoc-cover` always does.)
 
 ## Layout (1080x1920)

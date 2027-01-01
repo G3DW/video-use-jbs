@@ -19,8 +19,65 @@ Approved by Joe on 2026-12-30. Renderer: `scene_video.py`. The older card overla
 Stage 2 adds `"intro"` (scenes during Joe's intro, after the opener), `"outro"` (scenes) and
 `"end": {"at", "question", "line"}` to `hf-broll/storyboard.json`.
 
-`*stars*` = accent colour. `\n` = new line. Every scene needs `"at"`: 4-10 words copied exactly,
+**Titles are one color** (Joe, 2027-01-01: a highlighted or recolored second half reads as AI-made). Do not use `*stars*`. Also avoid the matching writing habit: "Not this, this" contrasts and two-part slogan titles. Name the thing plainly. `\n` = new line. Every scene needs `"at"`: 4-10 words copied exactly,
 in spoken order. A scene lasts until the next one starts.
+
+## Draw it (Joe, 2027-01-01)
+
+Slides of text lose the viewer. **Picture the idea, then label it.** `check-plan` fails a plan where two
+text-only scenes are neighbours, or more than a quarter are text only. Text only means `statement`,
+`list`, a `title` with no side (or a `box` side), and a `compare` of two boxes.
+
+## The board style (Joe, 2027-01-01)
+
+Circuit board on a drafting sheet: dotted navy, a drawn frame with
+connector pins, a title block top left, traces and solder points, monospace labels, one-color captions.
+The renderer does all of it; nothing in the plan changes. JBS brand colors only, teal or periwinkle
+accent alternating by date (`"theme"` overrides; `scene_video.py theme --episode-dir <ep>` prints it).
+
+The camera travels across one dark board from scene to scene; the renderer does it, and the plan
+does not change.
+
+## 3D objects
+
+Each icon name below is drawn as a rendered 3D object from `hf-broll-assets/objects/` (`person` is a
+stylized mascot; do not ask for realistic people). To add or change one, edit
+`objects-src/make_objects.py` and run it by hand (sandboxed Bob). The daily run never runs Bob.
+
+## Picture scenes (animated)
+
+All take `type`, `at` and `title` (34). Each thing is `{"icon", "label" (18), "at"}`.
+
+| type | fields | use for |
+|---|---|---|
+| `flow` | `steps` 2-4 things; dots travel between them | a process, a handoff |
+| `hub` | `hub` thing, `items` 2-4 things feeding it | many inputs, one place |
+| `inspect` | `subject` thing, `flags` 1-3 of `{text (22), at, tone: "bad" or "good"}` | what is wrong or right with one object |
+| `change` | `before`, `after` things (`after.at` = when it flips), `also` up to 3 flags | before and after |
+| `many` | `thing` (label 34): multiplies into a grid | "it happens all the time", volume |
+| `stack` | `layers` 2-4 things (label 22), first is the bottom | building something up |
+| `drawing` | `svg`, `cues` (below) | the episode's main example, drawn |
+
+Icons: person, phone, laptop, document, checklist, chat, mail, folder, server, database, calendar,
+clock, money, search, gear, chip, video, image, cube, shop, truck, wrench, pin, star, bell, lock,
+question, check, cross, code, chart.
+
+### `drawing`: draw the example itself
+
+Use 1-3 a video, for the thing the hosts actually describe (the noodle clip, the shop counter). Write
+`edit/drawings/<name>.svg` with `viewBox="0 0 1600 700"`, flat simple shapes, no text needed, and an
+`id` on every part that changes. Colors: classes `c` (panel), `k` (panel with accent line), `a`
+(accent line), `l` (light line), `s` (accent fill), `f` (text color), `teal`, `sky`, `peri`, `amber`,
+`bad`; or brand hex. No scripts, images or links.
+
+```json
+{"type": "drawing", "at": "...", "title": "What comes back", "svg": "edit/drawings/noodles.svg",
+ "cues": [{"do": "hide", "id": "hands", "at": "..."},
+          {"do": "circle", "x": 695, "y": 460, "r": 95, "at": "tubes for hands"}]}
+```
+
+Cues: `show` (hidden until then), `hide`, `move` (`x`, `y` offset), `pulse`, `circle` (`x`, `y`, `r`).
+Look at the still for every drawing and fix it if it does not read as the thing at a glance.
 
 ## Scene types (character limits are per line and enforced)
 

@@ -14,8 +14,6 @@
     "Chew on that for a bit."
   ],
   "opening_energizer": [
-    "Let's break it down.",
-    "Okay, let's dive in.",
     "Okay, here's the story.",
     "Let's get into the weeds on this.",
     "Here we go.",
@@ -33,11 +31,11 @@
     "Let's get into the weeds on this.",
     "Let's dig in.",
     "Okay, let's dive in.",
-    "Alright, let's go."
+    "Alright, let's go.",
+    "Let's break it down.",
+    "Here we go."
   ],
   "cta_outro": [
-    "Thanks for listening. Subscribe if you haven't, follow Joe Builds Systems on all the socials, and {ask}. Until next time.",
-    "Enjoyed this one? Subscribe here, follow Joe Builds Systems everywhere else, and {ask}. Until next time.",
     "If you liked this one, like it, share it, and {ask}. We'll be back with a new episode. See you then.",
     "Before you go, {ask}, give it a like if it helped, and follow along on the socials at Joe Builds Systems. Talk soon.",
     "Want more of this? Follow Joe Builds Systems on all the socials, subscribe here, and {ask}. See you next time.",
@@ -55,7 +53,9 @@
     "If that was useful, smash like, {ask}, and hit subscribe so tomorrow's episode lands in your feed. Catch you next time.",
     "If this helped, hit subscribe, send it to a coworker or a friend who'd use it, and {ask}. Catch you next time.",
     "Want more of this? Follow Joe Builds Systems on all the socials, subscribe here, and {ask}. See you next time.",
-    "That's it for this one. {ask_cap}, and find Joe Builds Systems on all your social platforms. Talk soon."
+    "That's it for this one. {ask_cap}, and find Joe Builds Systems on all your social platforms. Talk soon.",
+    "If you got something out of this, like it, {ask}, and subscribe, because a new episode is coming. See you then.",
+    "Give it a like if this helped, {ask}, and follow Joe Builds Systems on all the socials so you don't miss the next one. See you then."
   ],
   "unpack_transition": [
     "Let's pull this apart a bit.",

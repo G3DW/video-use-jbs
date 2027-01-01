@@ -49,11 +49,23 @@ class Problems(list):
             if len(p) > chars:
                 self.append(f'{where}: "{p}" is {len(p)} characters, at most {chars} a line')
 
+    def number(self, where, value, spec, chars):
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or value < 0:
+            self.append(f"{where}: needs a number, zero or more")
+        elif len(amount(value, spec)) > chars:
+            self.append(f'{where}: "{amount(value, spec)}" is longer than {chars} characters')
+
     def count(self, where, value, most, least=1):
         if not isinstance(value, list) or not least <= len(value) <= most:
             self.append(f"{where}: needs {least} to {most} entries")
             return []
         return value
+
+
+def amount(value, spec, shown=None):
+    """12480 -> "12,480", with the scene's prefix and suffix and the target's decimals."""
+    decimals = len(str(value).partition(".")[2].rstrip("0"))
+    return f'{spec.get("prefix", "")}{value if shown is None else shown:,.{decimals}f}{spec.get("suffix", "")}'
 
 
 def check_panel(p, where, spec, compare=False):
@@ -136,6 +148,16 @@ def validate(board, need_end):
             elif t == "art":
                 p.text(f"{where}.title", s.get("title"), 11, lines=3)
                 p.text(f"{where}.sub", s.get("sub"), 30, lines=2, required=False)
+            elif t == "chart":
+                p.text(f"{where}.title", s.get("title"), 34)
+                for i, r in enumerate(p.count(f"{where}.bars", s.get("bars"), 4, least=2)):
+                    p.text(f"{where}.bars[{i}].label", r.get("label"), 10)
+                    p.number(f"{where}.bars[{i}].value", r.get("value"), s, 6)
+                p.text(f"{where}.note", s.get("note"), 50, required=False)
+            elif t == "stat":
+                p.number(f"{where}.value", s.get("value"), s, 9)
+                p.text(f"{where}.label", s.get("label"), 34, lines=2)
+                p.text(f"{where}.chip", s.get("chip"), 18, required=False)
             else:
                 p.append(f"{where}: unknown type {t!r}")
     end = board.get("end")
@@ -242,6 +264,35 @@ class Scene:
         for i in range(len(text) + 1):
             part = text[:i] + ("|" if i < len(text) else "")
             self.js.append(f'tl.set("#{el}",{{textContent:{json.dumps(part)}}},{round(t + seconds * i / len(text), 3)});')
+
+    def counting(self, el, value, spec, t, seconds):
+        """Ease-out count from zero, one text change per frame so every render matches."""
+        seconds = max(min(seconds, self.end - t - 0.5), 0.4)
+        steps = max(round(seconds * FPS), 1)
+        for i in range(steps + 1):
+            shown = value * (1 - (1 - i / steps) ** 3)
+            self.js.append(f'tl.set("#{el}",{{textContent:{json.dumps(amount(value, spec, shown))}}},{round(t + seconds * i / steps, 3)});')
+
+    def chart(self, spec, height):
+        """Bars rise one after another from the baseline; the marked one turns orange."""
+        top = max(max(b["value"] for b in spec["bars"]), 1e-9)
+        cols, last = [], self.start
+        for n, b in enumerate(spec["bars"]):
+            t = self.when(b.get("at"), self.start + 0.6 + 0.35 * n)
+            bar, number = self.id(), self.id()
+            self.js.append(f'tl.from("#{bar}",{{scaleY:0,transformOrigin:"bottom",duration:.9,ease:"back.out(1.4)"}},{t});')
+            self.show(number, t, 12)
+            self.counting(number, b["value"], spec, t, 0.8)
+            last = max(last, t)
+            if b.get("highlight"):
+                mark_bar = (bar, number)
+            cols.append(f'<div class="col-bar"><b id="{number}">{amount(b["value"], spec, 0)}</b>'
+                        f'<i id="{bar}" style="height:{max(round(height * b["value"] / top), 6)}px"></i><span>{mark(b["label"])}</span></div>')
+        if any(b.get("highlight") for b in spec["bars"]):
+            when = round(min(last + 1.1, self.end - 0.6), 3)
+            self.to(mark_bar[0], when, 'backgroundColor:"#ff9650"')
+            self.to(mark_bar[1], when, 'color:"#ff9650"')
+        return f'<div class="chart">{"".join(cols)}</div>'
 
     def block(self, cls, inner, style="", at=None, default=None, el=None):
         el = el or self.id()
@@ -385,6 +436,20 @@ def draw(sc, s, public, art):
             out.append(f'<div class="strike" id="{line}" style="top:{top + 74}px"></div>')
         if s.get("note"):
             out.append(sc.block("note big-note", mark(s["note"]), "left:180px;top:640px", s.get("noteAt"), sc.start + 3))
+    elif t == "chart":
+        out.append(sc.block("mid", mark(s["title"]), default=sc.start + 0.1))
+        out.append(f'<div class="chart-wide">{sc.chart(s, 390)}</div>')
+        if s.get("note"):
+            out.append(sc.block("note warn", mark(s["note"]), "left:180px;top:866px", s.get("noteAt"), sc.start + 3))
+    elif t == "stat":
+        at = sc.when(s.get("valueAt"), sc.start + 0.3)
+        number = sc.id()
+        sc.show(number, at)
+        sc.counting(number, s["value"], s, at, 1.6)
+        out.append(f'<div class="stat-num" id="{number}">{amount(s["value"], s, 0)}</div>')
+        out.append(sc.block("stat-label", mark(s["label"]), at=s.get("labelAt"), default=at + 1.4))
+        if s.get("chip"):
+            out.append(f'<div class="stat-chip-row">{sc.block("chip", mark(s["chip"]), at=s.get("chipAt"), default=at + 2.1)}</div>')
     elif t == "art":
         if art:
             el = sc.id()
@@ -488,6 +553,18 @@ CSS = """
 .endlogo{position:absolute;left:760px;top:120px;width:400px;height:400px;background:#c3d6dd;mask:url(images/jbs-monogram.png) center/contain no-repeat}
 .endq{position:absolute;top:555px;width:100%;text-align:center;font-size:96px;line-height:1.15;letter-spacing:-3px}
 .endn{position:absolute;top:820px;width:100%;text-align:center;font:700 38px Nunito;color:#bbd1df}
+.chart{display:flex;align-items:flex-end;justify-content:center;gap:var(--gap);border-bottom:4px solid #385466;margin-bottom:62px}
+.col-bar{display:flex;flex-direction:column;align-items:center;width:var(--bar);position:relative}
+.col-bar b{font-size:54px;margin-bottom:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.col-bar i{display:block;width:100%;background:#4dd9c0;border-radius:22px 22px 0 0}
+.col-bar span{position:absolute;top:100%;margin-top:18px;font:700 34px Nunito;color:#bdd2e6;white-space:nowrap}
+.stat-num{font-variant-numeric:tabular-nums;color:#4dd9c0;letter-spacing:-6px;line-height:1;white-space:nowrap;text-align:center}
+.stat-label{text-align:center;line-height:1.2}
+.stat-chip-row{display:flex;justify-content:center}.chip{background:#ff9650;color:#102030;border-radius:999px;padding:16px 40px;font-size:44px;white-space:nowrap}
+.chart-wide{position:absolute;left:180px;top:330px;width:1560px;--gap:90px;--bar:240px}
+.stat-num{position:absolute;top:250px;width:100%;font-size:290px}
+.stat-label{position:absolute;top:580px;width:100%;font-size:68px}
+.stat-chip-row{position:absolute;top:790px;width:100%}
 """
 
 
@@ -586,6 +663,16 @@ PCSS = """
 .cta{position:absolute;left:110px;top:560px;width:850px;text-align:center}
 .cta .endlogo{margin:0 auto 60px;width:360px;height:360px;background:#c3d6dd;mask:url(images/jbs-monogram.png) center/contain no-repeat}
 .cta .h{margin-bottom:30px}
+.chart{display:flex;align-items:flex-end;justify-content:center;gap:var(--gap);border-bottom:4px solid #385466;margin-bottom:62px}
+.col-bar{display:flex;flex-direction:column;align-items:center;width:var(--bar);position:relative}
+.col-bar b{font-size:54px;margin-bottom:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.col-bar i{display:block;width:100%;background:#4dd9c0;border-radius:22px 22px 0 0}
+.col-bar span{position:absolute;top:100%;margin-top:18px;font:700 34px Nunito;color:#bdd2e6;white-space:nowrap}
+.stat-num{font-variant-numeric:tabular-nums;color:#4dd9c0;letter-spacing:-6px;line-height:1;white-space:nowrap;text-align:center}
+.stat-label{text-align:center;line-height:1.2}
+.stat-chip-row{display:flex;justify-content:center}.chip{background:#ff9650;color:#102030;border-radius:999px;padding:16px 40px;font-size:44px;white-space:nowrap}
+.col .chart{--gap:36px;--bar:170px;flex:none}
+.col .stat-num{font-size:210px}.col .stat-label{font-size:56px}
 """
 
 
@@ -652,6 +739,22 @@ def draw_portrait(sc, s, public, art):
         out.append(f'<div>{"".join(rows)}</div>')
         if s.get("note"):
             add("note warn", mark(s["note"]), s.get("noteAt"), sc.end - 3)
+    elif t == "chart":
+        add("h small", flat(s["title"]), default=start)
+        out.append(sc.chart(s, 380))
+        if s.get("note"):
+            add("note warn", mark(s["note"]), s.get("noteAt"), sc.start + 3)
+    elif t == "stat":
+        at = sc.when(s.get("valueAt"), sc.start + 0.3)
+        number = sc.id()
+        sc.show(number, at)
+        sc.counting(number, s["value"], s, at, 1.6)
+        out.append(f'<div class="stat-num" id="{number}">{amount(s["value"], s, 0)}</div>')
+        add("stat-label", flat(s["label"]), s.get("labelAt"), at + 1.4)
+        if s.get("chip"):
+            el = sc.id()
+            sc.show(el, sc.when(s.get("chipAt"), at + 2.1))
+            out.append(f'<div class="stat-chip-row"><div class="chip" id="{el}">{mark(s["chip"])}</div></div>')
     elif t == "statement":
         add("h big", flat(s["text"]), s.get("textAt"), sc.start + 0.2)
         if s.get("note"):
@@ -745,7 +848,7 @@ def portrait_html(episode, board, words, chunks, t0, spoken, total, hook, cta_ti
 
 # ---------------------------------------------------------------------- stills
 def on_screen(s):
-    keys = ("title", "headline", "sub", "question", "text", "note", "query", "prompt", "reply", "label", "address", "hint")
+    keys = ("chip", "title", "headline", "sub", "question", "text", "note", "query", "prompt", "reply", "label", "address", "hint")
     return [str(v).replace("*", "").replace("\n", " ") for node in walk(s) for k, v in node.items()
             if k in keys and isinstance(v, str)]
 
@@ -811,9 +914,9 @@ def check_plan(args):
         parts = [f'<p><b>Opener:</b> {mark(board["opener"]["headline"])}</p><ol>']
         for start, s in rows:
             words = [str(v) for node in walk(s) for k, v in node.items()
-                     if k in ("title", "sub", "text", "note", "query", "prompt", "reply", "address", "hint", "label") and isinstance(v, str)]
+                     if k in ("chip", "value", "title", "sub", "text", "note", "query", "prompt", "reply", "address", "hint", "label") and isinstance(v, (str, int, float))]
             parts.append(f'<li><b>{int(start // 60)}:{int(start % 60):02d} · {html.escape(s["type"])}</b> at “{html.escape(s["at"])}”<br>'
-                         f'{" / ".join(mark(w) for w in words)}</li>')
+                         f'{" / ".join(mark(str(w)) for w in words)}</li>')
         (episode / args.html).write_text("".join(parts) + "</ol><p>Times are approximate until the dub.</p>")
     print(f"[ok] {len(rows)} scenes, every anchor found")
 

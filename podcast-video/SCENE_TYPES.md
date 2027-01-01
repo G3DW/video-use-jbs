@@ -31,6 +31,8 @@ in spoken order. A scene lasts until the next one starts.
 | `statement` | `text` (2 lines x 24), `textAt`, `note` (80) |
 | `compare` | `title` (34), `left`, `right` (page, code, chat or box panel), `note` (80) |
 | `search` | `query` (44), then `results` (up to 4 `{text}`) or `answer` `{who, text (3 x 50)}`; `title`, `strike: true`, `note` |
+| `chart` | `title` (34), `bars` 2-4 of `{label (10), value, highlight, at}`, `prefix`, `suffix`, `note` (50). `value` is a plain number; mark one bar `highlight: true` at most |
+| `stat` | `value` (a plain number; counts up), `prefix`, `suffix`, `label` (2 lines x 34), `chip` (18); `valueAt`, `labelAt`, `chipAt` |
 | `art` | the cover art again, with `title` (3 x 11) and `sub`. Use at most once, and only when the opener has art |
 
 ## Panels
@@ -53,6 +55,9 @@ second after the one before it.
   the speakers change idea.
 - Show the thing being talked about (a page, a prompt, a source view). Do not put a topic label on screen.
 - **No eyebrow or section labels**, no running header (Joe, 2026-12-30). The logo is added for you.
+- `chart` and `stat` only when the episode says the numbers: every value, unit and comparison comes
+  from the words (a made-up example keeps saying it is made up, on screen). Never estimate, round up
+  or fill in a bar. No spoken numbers, no chart: use another type.
 - Vary the types; do not run the same one twice in a row unless it is a deliberate callback.
 - Carry one made-up example business through the episode, and say it is made up where it first
   appears. An illustrative AI answer always uses `search.answer`, which reads "<who> might say…".

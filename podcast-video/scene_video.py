@@ -17,6 +17,7 @@ without it they appear one after another. In text, *stars* mean accent colour, \
 See SCENE_TYPES.md next to this file.
 """
 import argparse
+import datetime
 import difflib
 import html
 import json
@@ -27,12 +28,87 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pictures
 from logo_lookup import stage_logo
 
 HERE = Path(__file__).resolve().parent
 ASSETS = HERE / "hf-broll-assets"
 HYPERFRAMES = "hyperframes@0.10.82"  # the version this layout was checked with
 W, H, FPS = 1920, 1080, 24
+
+
+# ---------------------------------------------------------------------- colour
+# JBS brand colours only (Joe, 2027-01-01): navy, slate and light gray surfaces; teal, sky and
+# periwinkle accents. The set alternates by date; the cover workflow uses the same rule
+# (CommandCenter server/lib/coverVertical.js). On light gray the accents are darkened to stay legible.
+NAVY, SLATE, LIGHT, WHITE = "#1b2a3b", "#0f1c2b", "#ebf0f5", "#ffffff"
+TEAL, SKY, PERI = "#4dd9c0", "#5bcfea", "#8b9fd4"
+
+
+def _surfaces(accent, dark_accent):
+    return {"dark": {"bg": NAVY, "card": SLATE, "fg": WHITE, "ac": accent, "pop": SKY, "dot": "#a8b8cc38"},
+            "light": {"bg": LIGHT, "card": WHITE, "fg": NAVY, "ac": dark_accent, "pop": "#2d7f99", "dot": "#1b2a3b29"}}
+
+
+# The board style (Joe, 2027-01-01): circuit-board motifs on a drafting sheet. One colour per title.
+THEMES = {"teal": _surfaces(TEAL, "#1f7a6c"), "violet": _surfaces(PERI, "#4a5f9e")}
+CYCLE = ("dark",)  # one board: a light sheet sliding past hides the captions mid-move
+
+
+def theme_name(episode, board=None):
+    """"theme" in the storyboard wins; otherwise the episode date picks."""
+    if (board or {}).get("theme") in THEMES:
+        return board["theme"]
+    found = re.search(r"\d{4}-\d{2}-\d{2}", f'{(board or {}).get("date")} {Path(episode).name}')
+    day = datetime.date.fromisoformat(found[0]) if found else datetime.date.today()
+    return "violet" if (day - datetime.date(1970, 1, 1)).days % 2 == 0 else "teal"
+
+
+def surfaces(theme, types):
+    """One colour surface per scene. Art and the two logo screens stay on the dark one."""
+    out, n = [], 0
+    for t in types:
+        if t in ("opener", "art", "end"):
+            out.append(THEMES[theme]["dark"])
+        else:
+            out.append(THEMES[theme][CYCLE[n % len(CYCLE)]])
+            n += 1
+    return out
+
+
+def colours(surface):
+    return f'--bg:{surface["bg"]};--card:{surface["card"]};--fg:{surface["fg"]};--ac:{surface["ac"]};--pop:{surface["pop"]};--dot:{surface["dot"]}'
+
+
+# The camera travels across one board from scene to scene (Joe, 2027-01-01): the next scene sits
+# beside the current one and both slide together. A bus trace crosses the seam.
+LEAD, TRAIL = 0.45, 0.4  # a move starts this long before a scene boundary and ends this long after
+ROUTE = ((1, 0), (1, 0), (0, 1), (1, 0), (0, -1))  # right, right, down, right, up
+
+
+def move(js, n, t, width, height, direction):
+    """Pan from scene n-1 to scene n, which begins at t."""
+    dx, dy = direction
+    ease = f'duration:{LEAD + TRAIL:.2f},ease:"power2.inOut"'
+    js.append(f'tl.fromTo("#s{n}p",{{x:{dx * width},y:{dy * height}}},{{x:0,y:0,{ease},immediateRender:false}},{t - LEAD:.3f});')
+    js.append(f'tl.to("#s{n - 1}p",{{x:{-dx * width},y:{-dy * height},{ease}}},{t - LEAD:.3f});')
+
+
+def bus(come, go):
+    """Stubs of the board's bus at the edges the camera arrives from and leaves by."""
+    def stub(d, leaving):
+        if d is None:
+            return ""
+        dx, dy = d if leaving else (-d[0], -d[1])  # the edge this stub reaches
+        x1, y1, x2, y2 = ((1810 if dx > 0 else 110, 212, 1920 if dx > 0 else 0, 212) if dx
+                          else (1500, 985 if dy > 0 else 72, 1500, 1080 if dy > 0 else 0))
+        return f'<path d="M{x1} {y1}L{x2} {y2}"/><circle cx="{x1}" cy="{y1}" r="11"/>'
+    return f'<svg class="bus" viewBox="0 0 1920 1080" width="1920" height="1080">{stub(come, False)}{stub(go, True)}</svg>'
+
+
+def root_ink(surface, t):
+    """The logo, captions and progress bar sit above the scenes, so they follow by time."""
+    return f'tl.set("#root",{{"--ink":"{surface["fg"]}","--hi":"{surface["ac"]}"}},{t:.3f});'
 
 
 # ------------------------------------------------------------------ validation
@@ -96,7 +172,7 @@ def check_panel(p, where, spec, compare=False):
         p.append(f"{where}.kind: unknown or not allowed here: {kind!r}")
 
 
-def validate(board, need_end):
+def validate(board, need_end, episode=None):
     p = Problems()
     if board.get("style") != "scenes":
         p.append('"style" must be "scenes"')
@@ -158,6 +234,8 @@ def validate(board, need_end):
                 p.number(f"{where}.value", s.get("value"), s, 9)
                 p.text(f"{where}.label", s.get("label"), 34, lines=2)
                 p.text(f"{where}.chip", s.get("chip"), 18, required=False)
+            elif t in pictures.TYPES:
+                pictures.validate(p, where, s, episode)
             else:
                 p.append(f"{where}: unknown type {t!r}")
     end = board.get("end")
@@ -238,6 +316,7 @@ class Scene:
         self.sid, self.where, self.start, self.end = sid, where, start, end
         self.index, self.anchors = index, anchors
         self.js, self.n, self.auto = [], 0, 0
+        self.surface, self.theme, self.variant = THEMES["violet"]["dark"], "violet", 0
 
     def id(self):
         self.n += 1
@@ -247,11 +326,11 @@ class Scene:
         if at:
             i = self.anchors.find(at, self.index, f"{self.where} item")
             if i is not None:
-                return round(min(max(self.anchors.times[i] - 0.1, self.start + 0.1), self.end - 0.6), 3)
+                return round(min(max(self.anchors.times[i] - 0.1, self.start + 0.1), self.end - 0.9), 3)
         if default is None:
             default = self.start + 0.5 + 0.9 * self.auto
             self.auto += 1
-        return round(min(default, self.end - 0.6), 3)
+        return round(min(default, self.end - 0.9), 3)
 
     def show(self, el, t, y=30):
         self.js.append(f'tl.from("#{el}",{{y:{y},opacity:0,duration:.46,ease:"power3.out"}},{t});')
@@ -290,8 +369,8 @@ class Scene:
                         f'<i id="{bar}" style="height:{max(round(height * b["value"] / top), 6)}px"></i><span>{mark(b["label"])}</span></div>')
         if any(b.get("highlight") for b in spec["bars"]):
             when = round(min(last + 1.1, self.end - 0.6), 3)
-            self.to(mark_bar[0], when, 'backgroundColor:"#ff9650"')
-            self.to(mark_bar[1], when, 'color:"#ff9650"')
+            self.to(mark_bar[0], when, f'backgroundColor:"{self.surface["pop"]}"')
+            self.to(mark_bar[1], when, f'color:"{self.surface["pop"]}"')
         return f'<div class="chart">{"".join(cols)}</div>'
 
     def block(self, cls, inner, style="", at=None, default=None, el=None):
@@ -306,7 +385,7 @@ class Scene:
             return ""
         at = self.when(item.get("markAt"), t + 0.7)
         if kind == "highlight":
-            self.to(el, at, 'backgroundColor:"#ffd09c",color:"#102030"')
+            self.to(el, at, 'backgroundColor:"#e8c26a",color:"#1b2a3b"')
         elif kind == "strike":
             line = self.id()
             self.js.append(f'tl.from("#{line}",{{scaleX:0,transformOrigin:"left",duration:.4}},{at});')
@@ -378,42 +457,107 @@ def panel_body(sc, spec, at, public):
     return light, label, body
 
 
+def text_size(text, biggest, width):
+    longest = max(len(line) for line in str(text).replace("*", "").split("\n"))
+    return min(biggest, int(width / (max(longest, 1) * 0.5)))
+
+
+def half(sc, spec, x, height, public):
+    """One side of a comparison: an area marked by corner brackets, no window chrome."""
+    kind, el = spec["kind"], sc.id()
+    at = sc.when(spec.get("at"), sc.start + 0.25)
+    sc.show(el, at)
+    if kind == "box":
+        label = f'<small>{mark(spec["label"])}</small>' if spec.get("label") else ""
+        inner = f'{label}<div class="say-big">{mark(spec["text"])}</div>'
+    else:
+        _, label, body = panel_body(sc, spec, at, public)
+        inner = body if kind == "chat" else f'<small>{html.escape(label)}</small>{body}'
+    return f'<div class="half brk {kind}" id="{el}" style="left:{x}px;height:{height}px">{inner}</div>'
+
+
+def side_panel(sc, spec, public):
+    """The object beside a title."""
+    kind = spec["kind"]
+    if kind == "grid":
+        return panel(sc, spec, (0, 0, 0, 0), public)
+    at = sc.when(spec.get("at"), sc.start + 0.25)
+    if kind == "box":
+        label = f'<small>{mark(spec["label"])}</small>' if spec.get("label") else ""
+        return sc.block("slab brk", f'{label}<div>{mark(spec["text"])}</div>', "", spec.get("at"), at)
+    if kind == "bubbles":
+        out = [sc.block("say", mark(item["text"]), at=item.get("at")) for item in spec["items"]]
+        if spec.get("note"):
+            out.append(sc.block("talk-note", mark(spec["note"])))
+        return f'<div class="talk">{"".join(out)}</div>'
+    el = sc.id()
+    sc.show(el, at)
+    light, label, body = panel_body(sc, spec, at, public)
+    if kind == "chat":
+        return f'<div class="talk chat" id="{el}">{body}</div>'
+    return f'<div class="sheet {kind}" id="{el}"><small>{html.escape(label)}</small>{body}</div>'
+
+
 def draw(sc, s, public, art):
     t = s["type"]
     out = []
+    def head():
+        """The title block, top left, with a trace running out of it."""
+        trace = sc.id()
+        sc.js.append(f'tl.from("#{trace}",{{strokeDashoffset:100,duration:.7,ease:"power2.out"}},{sc.start + 0.3:.3f});')
+        return sc.block("mid", mark(s["title"]) + '<svg class="lead" viewBox="0 0 240 70"><path id="' + trace + '" pathLength="100" '
+                        'd="M9 60H70L110 20H225"/><circle cx="9" cy="60" r="8"/><circle cx="225" cy="20" r="8"/></svg>',
+                        default=max(sc.start - 0.35, 0))
+    if t in pictures.TYPES:
+        picture = pictures.draw(sc, s, False, sc.episode)
+        return picture + head()
     if t == "title":
         lines = s["title"].replace("*", "").split("\n")
-        size = 104 if max(map(len, lines)) <= 12 else 90
+        size = 132 if max(map(len, lines)) <= 12 else 112
         sub = sc.block("sub", mark(s["sub"]), at=s.get("subAt"), default=sc.start + 1.4) if s.get("sub") else ""
-        out.append(sc.block("left", f'<div style="font-size:{size}px;line-height:1">{mark(s["title"])}</div>{sub}', at=None, default=sc.start + 0.1))
+        wide = "" if s.get("side") else " wide"
+        if wide:
+            size = text_size(s["title"], 180, 1500)
+        out.append(sc.block(f"left{wide}", f'<div style="font-size:{size}px;line-height:1">{mark(s["title"])}</div>{sub}', at=None, default=max(sc.start - 0.35, 0)))
         if s.get("side"):
-            out.append(panel(sc, s["side"], (1030, 262, 710, 560), public))
+            out.append(side_panel(sc, s["side"], public))
     elif t == "list":
-        out.append(sc.block("mid", mark(s["title"]), default=sc.start + 0.1))
-        rows = []
+        out.append(head())
+        note = s.get("note")
+        path = sc.variant % 2 == 1 and len(s["items"]) > 1
+        wide = 1760 // len(s["items"])
+        if path:
+            out.append(f'<div class="line" style="left:{80 + wide // 2}px;width:{wide * (len(s["items"]) - 1)}px"></div>')
+        else:
+            out.append(f'<div class="spine" style="height:{200 * (len(s["items"]) - 1)}px"></div>')
         for n, item in enumerate(s["items"]):
             el, at = sc.id(), sc.when(item.get("at"))
             sc.show(el, at)
             hint = f'<div class="hint">{mark(item["hint"])}</div>' if item.get("hint") else ""
-            rows.append(f'<div class="row" id="{el}"><span class="num">{n + 1:02d}</span><div><div>{mark(item["title"])}</div>{hint}</div></div>')
-        out.append(f'<div class="rows">{"".join(rows)}</div>')
-        if s.get("note"):
-            out.append(sc.block("note warn", mark(s["note"]), "left:180px;top:856px", s.get("noteAt"), sc.end - 3))
+            text = f'<div><div class="bt">{mark(item["title"])}</div>{hint}</div>'
+            if path:
+                out.append(f'<div class="step" id="{el}" style="left:{80 + wide * n}px;width:{wide}px"><div class="dot">{n + 1}</div>{text}</div>')
+            else:
+                out.append(f'<div class="band" id="{el}" style="top:{250 + 200 * n}px"><span class="n">{n + 1}</span>{text}</div>')
+        if note:
+            out.append(sc.block("note warn", mark(note), "left:140px;top:870px", s.get("noteAt"), sc.end - 3))
     elif t == "statement":
-        out.append(sc.block("mid big", mark(s["text"]), "top:330px", s.get("textAt"), sc.start + 0.2))
+        size = text_size(s["text"], 185, 1600)
+        out.append(sc.block("giant", mark(s["text"]), f"font-size:{size}px", s.get("textAt"), sc.start + 0.2 if s.get("textAt") else max(sc.start - 0.35, 0)))
         if s.get("note"):
-            out.append(sc.block("note", mark(s["note"]), "left:180px;top:720px;font-size:40px", s.get("noteAt"), sc.start + 1.2))
+            out.append(sc.block("under", mark(s["note"]), "", s.get("noteAt"), sc.start + 1.2))
     elif t == "compare":
-        out.append(sc.block("mid", mark(s["title"]), default=sc.start + 0.1))
-        out.append(panel(sc, s["left"], (180, 350, 750, 450), public))
-        out.append(panel(sc, s["right"], (1000, 350, 740, 450), public))
+        out.append(head())
+        height = 570 if s.get("note") else 640
+        out.append(half(sc, s["left"], 110, height, public))
+        out.append(half(sc, s["right"], 990, height, public))
         if s.get("note"):
-            out.append(sc.block("note", mark(s["note"]), "left:180px;top:838px", s.get("noteAt"), sc.start + 1.5))
+            out.append(sc.block("note", mark(s["note"]), "left:140px;top:870px", s.get("noteAt"), sc.start + 1.5))
     elif t == "search":
         low = not (s.get("results") or s.get("answer"))
         top = 400 if low else 215
         if s.get("title") and low:
-            out.append(sc.block("mid", mark(s["title"]), default=sc.start + 0.1))
+            out.append(head())
         q, at = sc.id(), sc.when(s.get("queryAt"), sc.start + 0.3)
         sc.typed(q, s["query"], at, len(s["query"]) / 14)
         out.append(f'<div class="ask" style="top:{top}px"><span class="lens"></span><span id="{q}"></span></div>')
@@ -422,7 +566,7 @@ def draw(sc, s, public, art):
             for n, item in enumerate(s["results"]):
                 el = sc.id()
                 sc.show(el, sc.when(item.get("at"), at + 2.2 + 0.35 * n))
-                rows.append(f'<div class="result" id="{el}"><span>{n + 1:02d}</span>{mark(item["text"])}</div>')
+                rows.append(f'<div class="result" id="{el}"><span>{n + 1}</span>{mark(item["text"])}</div>')
             out.append(f'<div class="results">{"".join(rows)}</div>')
         if s.get("answer"):
             a = s["answer"]
@@ -437,10 +581,10 @@ def draw(sc, s, public, art):
         if s.get("note"):
             out.append(sc.block("note big-note", mark(s["note"]), "left:180px;top:640px", s.get("noteAt"), sc.start + 3))
     elif t == "chart":
-        out.append(sc.block("mid", mark(s["title"]), default=sc.start + 0.1))
+        out.append(head())
         out.append(f'<div class="chart-wide">{sc.chart(s, 390)}</div>')
         if s.get("note"):
-            out.append(sc.block("note warn", mark(s["note"]), "left:180px;top:866px", s.get("noteAt"), sc.start + 3))
+            out.append(sc.block("note warn", mark(s["note"]), "left:140px;top:866px", s.get("noteAt"), sc.start + 3))
     elif t == "stat":
         at = sc.when(s.get("valueAt"), sc.start + 0.3)
         number = sc.id()
@@ -480,7 +624,7 @@ def captions(words, duration):
         spans = []
         for j, w in enumerate(g):
             spans.append(f'<span id="w{i}_{j}">{html.escape(w["text"])}</span> ')
-            js.append(f'tl.set("#w{i}_{j}",{{color:"#4dd9c0"}},{w["start"]});')
+            pass  # captions stay one colour (Joe, 2027-01-01)
         out.append(f'<div id="c{i}" class="clip cap" data-track-kind="captions" data-start="{a}" data-duration="{round(b - a, 4)}" data-track-index="2">{"".join(spans)}</div>')
     return out, js
 
@@ -510,57 +654,79 @@ def opener_art(episode, board, public):
 
 CSS = """
 @font-face{font-family:Nunito;src:url(fonts/Nunito-400-900.woff2);font-weight:400 900}
-*{box-sizing:border-box}body{margin:0;background:#06121d;color:#f7fbff;font:900 52px/1.12 Nunito,sans-serif}
-#root{position:relative;width:1920px;height:1080px;overflow:hidden;background:radial-gradient(ellipse at 70% 42%,#153749,transparent 62%),#06121d}
-.scene{position:absolute;inset:0}em{font-style:normal;color:#4dd9c0}
-.logo{position:absolute;top:24px;right:48px;width:162px;height:162px;z-index:5;background:#c3d6dd;mask:url(images/jbs-monogram.png) center/contain no-repeat}
-.cap{position:absolute;top:940px;width:100%;text-align:center;font:750 48px/1.2 Nunito;color:#eef5ff}
-#progress{position:absolute;bottom:0;height:7px;background:#4dd9c0;width:100%}
-.left{position:absolute;left:180px;top:290px;width:800px;letter-spacing:-5px}
-.sub{font-size:44px;color:#c5d7e2;font-weight:700;line-height:1.3;letter-spacing:0;margin-top:38px}
-.mid{position:absolute;left:180px;top:185px;font-size:82px;letter-spacing:-3px;line-height:1.15;white-space:nowrap}
-.mid.big{font-size:110px}
-.rows{position:absolute;left:180px;top:340px;width:1560px}
-.row{display:grid;grid-template-columns:125px 1fr;align-items:center;height:166px;border-top:2px solid #385466;font-size:58px}
-.num{font:600 50px monospace;color:#4dd9c0}.hint{font:650 34px Nunito;color:#bdd2e6;margin-top:6px}
-.panel{position:absolute;border-radius:28px;overflow:hidden;background:#0c1925;border:2px solid #335166;box-shadow:0 30px 60px #0004}
-.panel.light{background:#fffaf0;color:#122536;border:0}
-.ptab{background:#1c3246;color:#d1dded;padding:22px 40px;font:700 26px monospace}.light .ptab{background:#dce7ee;color:#425566}
-.pbody{padding:30px 42px}
-.ptitle{font-size:44px;margin-bottom:20px}
-.item{position:relative;font-size:38px;padding:24px 14px;border-top:2px solid #d5dde0;border-radius:8px}
-.code{font:600 37px/1.6 monospace}.cl{position:relative;white-space:pre;border-radius:6px;padding:0 6px}
-.x{position:absolute;left:8px;right:8px;top:50%;height:7px;background:#e66920}
-.note{position:absolute;font:700 34px Nunito;color:#bbd1df;white-space:nowrap}.note.warn{color:#ffa365;font-size:38px}
-.note.big-note{font:900 82px Nunito;color:#f7fbff}
-.note2{font:700 28px Nunito;color:#5d7282;margin-top:22px}
-.box{position:absolute;padding:40px 46px;border-radius:28px;background:#0c1925;border:2px solid #335166;font-size:52px;line-height:1.3}
-.box small{display:block;font:700 30px Nunito;color:#9fb8c8;margin-bottom:12px}.box.go{border-color:#4dd9c0;color:#4dd9c0}
+@font-face{font-family:Mono;src:url(fonts/JetBrainsMono.ttf)}
+*{box-sizing:border-box}body{margin:0;background:#0f1c2b;color:#fff;font:900 52px/1.12 Nunito,sans-serif}
+#root{position:relative;width:1920px;height:1080px;overflow:hidden}
+.scene{position:absolute;inset:0;color:var(--fg)}em{font-style:normal;color:inherit}
+.pan{position:absolute;inset:0;overflow:hidden;background:var(--bg) radial-gradient(var(--dot) 2px,transparent 2px) 0 0/40px 40px}
+.bus{position:absolute;left:0;top:0}.bus path{fill:none;stroke:#8b9fd4;stroke-width:5}.bus circle{fill:var(--bg);stroke:#8b9fd4;stroke-width:5}
+.frame{position:absolute;left:50px;top:50px;width:1820px;height:980px;border:3px solid #8b9fd4;z-index:4;pointer-events:none}
+.pins{position:absolute;right:90px;top:1018px;width:224px;height:24px;z-index:4;background:repeating-linear-gradient(90deg,#8b9fd4 0 12px,transparent 12px 28px)}
+.brk{--k:var(--ac);background:linear-gradient(var(--k),var(--k)) 0 0/56px 5px,linear-gradient(var(--k),var(--k)) 0 0/5px 56px,linear-gradient(var(--k),var(--k)) 100% 0/56px 5px,linear-gradient(var(--k),var(--k)) 100% 0/5px 56px,linear-gradient(var(--k),var(--k)) 0 100%/56px 5px,linear-gradient(var(--k),var(--k)) 0 100%/5px 56px,linear-gradient(var(--k),var(--k)) 100% 100%/56px 5px,linear-gradient(var(--k),var(--k)) 100% 100%/5px 56px;background-repeat:no-repeat}
+.logo{position:absolute;top:84px;right:90px;width:130px;height:90px;z-index:5;background:var(--ink);opacity:.8;mask:url(images/jbs-monogram.png) center/contain no-repeat}
+.cap{position:absolute;top:952px;width:100%;text-align:center;font:750 46px/1.2 Nunito;color:var(--ink)}
+#progress{position:absolute;bottom:0;height:7px;background:var(--hi);width:100%}
+.left{position:absolute;left:140px;top:250px;width:760px;letter-spacing:-6px}.left.wide{width:1640px;top:280px}
+.sub{font-size:44px;font-weight:700;line-height:1.3;letter-spacing:0;margin-top:38px;opacity:.8}
+.mid{position:absolute;left:50px;top:50px;height:120px;padding:0 52px;font-size:58px;letter-spacing:-1px;line-height:114px;white-space:nowrap;background:var(--card);border:3px solid #8b9fd4}
+.lead{position:absolute;left:100%;top:58px;width:240px;height:70px;margin-left:-9px;overflow:visible}.lead path{fill:none;stroke:#8b9fd4;stroke-width:5;stroke-dasharray:100}.lead circle{fill:var(--bg);stroke:#8b9fd4;stroke-width:5}
+.giant{position:absolute;left:140px;top:200px;line-height:1.05;letter-spacing:-6px;white-space:nowrap}
+.under{position:absolute;left:140px;top:720px;width:1640px;font:800 50px/1.25 Nunito;opacity:.8}
+.spine{position:absolute;left:190px;top:300px;width:5px;background:var(--ac)}
+.band{position:absolute;left:150px;display:flex;align-items:center;gap:56px;height:100px}
+.band .n,.dot{flex:none;display:flex;align-items:center;justify-content:center;border-radius:50%;background:var(--bg);border:5px solid var(--ac);font-family:Mono}
+.band .n{width:86px;height:86px;font-size:40px}.band .bt{font-size:60px;letter-spacing:-1px}
+.hint{font:500 32px Mono;opacity:.8;margin-top:10px}
+.line{position:absolute;top:455px;height:5px;background:var(--ac)}
+.step{position:absolute;top:400px;text-align:center;padding:0 24px}
+.dot{position:relative;margin:0 auto;width:116px;height:116px;font-size:52px}
+.step .bt{font-size:48px;margin-top:46px;line-height:1.15}
+.half{position:absolute;top:240px;width:820px;padding:64px 70px;overflow:hidden}
+.half em{color:inherit}.half small{display:block;font:500 34px Mono;opacity:.75;margin-bottom:30px}
+.say-big{font-size:80px;line-height:1.12;letter-spacing:-3px}
+.half .prompt{height:auto;min-height:150px;font-size:46px}.half .reply{font-size:40px}
+.slab{position:absolute;left:1000px;top:230px;width:780px;height:650px;padding:70px;font-size:74px;line-height:1.18;letter-spacing:-2px;display:flex;flex-direction:column;justify-content:center}
+.slab em{color:inherit}.slab small,.sheet small{display:block;font:500 30px Mono;opacity:.7;margin-bottom:26px}
+.sheet{position:absolute;left:1000px;top:230px;width:800px;height:680px;padding:56px 60px;border:3px solid #8b9fd4;border-radius:12px;overflow:hidden}
+.sheet.page{background:#fff;color:#1b2a3b;box-shadow:0 30px 80px #0003}
+.sheet.code{background:#0f1c2b;color:#f7fbff}
+.talk{position:absolute;left:960px;top:230px;width:840px;display:flex;flex-direction:column;gap:30px}
+.say{align-self:flex-start;padding:40px 50px;border-radius:12px;background:var(--card);border:3px solid var(--ac);font-size:56px;line-height:1.18}
+.say em{color:inherit}.talk-note{font:800 40px Nunito;opacity:.8}
+.talk.chat .who{font:800 34px Nunito;opacity:.7}.talk.chat .who img{width:56px}
+.talk.chat .prompt{margin:0;height:auto;min-height:120px;padding:40px 50px;border-radius:12px;background:var(--card);border:3px solid var(--ac);font-size:54px;line-height:1.2}
+.talk.chat .reply{margin-left:80px;padding:36px 46px;border-radius:12px;border:3px solid #8b9fd4;background:var(--card);font:500 38px/1.35 Mono}
+.ptitle{font-size:52px;margin-bottom:24px}
+.item{position:relative;font-size:42px;padding:24px 14px;border-top:3px solid #8884;border-radius:8px}
+.code{font:600 40px/1.9 monospace}.sheet.code .code,.half.code .code{font-size:38px}.cl{position:relative;white-space:pre-wrap;border-radius:8px;padding:0 10px}
+.x{position:absolute;left:8px;right:8px;top:50%;height:7px;background:#e8806a}
+.note{position:absolute;font:800 38px Nunito;white-space:nowrap}.note.warn{color:var(--ac)}.note.big-note{font:900 82px Nunito}
+.note2{font:700 28px Nunito;opacity:.6;margin-top:22px}
 .who{display:flex;align-items:center;gap:22px;font-size:38px}.who img{width:72px;border-radius:16px;object-fit:contain}
 .prompt{font-size:40px;line-height:1.35;margin-top:28px;height:170px}
-.reply{font:700 34px/1.35 Nunito;color:#4dd9c0;border-top:2px solid #335166;padding-top:26px}
-.ask{position:absolute;left:180px;width:1560px;height:150px;background:#f5fafc;color:#172c40;border-radius:75px;display:flex;align-items:center;gap:34px;padding:0 58px;font-size:54px}
-.lens{width:42px;height:42px;border:6px solid #15695d;border-radius:50%;position:relative}
-.lens::after{content:"";position:absolute;left:31px;top:33px;width:18px;height:6px;background:#15695d;transform:rotate(45deg)}
-.strike{position:absolute;left:320px;width:1180px;height:10px;background:#ff9650;border-radius:5px}
+.reply{font:800 34px/1.35 Nunito;border-top:3px solid #8884;padding-top:26px}
+.ask{position:absolute;left:180px;width:1560px;height:150px;background:var(--card);border:4px solid var(--ac);border-radius:12px;display:flex;align-items:center;gap:34px;padding:0 58px;font-size:54px}
+.lens{width:42px;height:42px;border:6px solid currentColor;border-radius:50%;position:relative}
+.lens::after{content:"";position:absolute;left:31px;top:33px;width:18px;height:6px;background:currentColor;transform:rotate(45deg)}
+.strike{position:absolute;left:320px;width:1180px;height:10px;background:var(--pop);border-radius:5px}
 .results{position:absolute;left:235px;top:405px;width:1200px}
-.result{color:#8bbbff;font-size:49px;padding:21px 0;border-bottom:2px solid #2b495d}.result span{color:#94abbc;font:30px monospace;padding-right:40px}
+.result{font-size:49px;padding:21px 0;border-bottom:3px solid #8884}.result span{color:var(--ac);padding-right:40px}
 .answer{position:absolute;left:235px;top:430px;width:1450px}.quote{font-size:74px;line-height:1.22;letter-spacing:-2px;margin-top:32px}
-.bubble{position:absolute;padding:30px 44px;border-radius:44px 44px 8px 44px;background:#f5fafc;color:#172c40;font-size:42px;white-space:nowrap}
-.tile{position:absolute;width:118px;height:132px;border-radius:12px;border:3px solid #426476;background:#0c1925;padding:18px 14px}
-.tile i{display:block;height:11px;border-radius:5px;background:#557286;margin-bottom:17px}
-.art{position:absolute;left:0;top:0;width:1920px;height:1080px;object-fit:cover;mask-image:linear-gradient(90deg,transparent 44%,#000 55%),radial-gradient(ellipse 210px 140px at 1754px 106px,transparent 75%,#000 100%);mask-composite:intersect}
-.endlogo{position:absolute;left:760px;top:120px;width:400px;height:400px;background:#c3d6dd;mask:url(images/jbs-monogram.png) center/contain no-repeat}
+.bubble{position:absolute;padding:30px 44px;border-radius:44px 44px 8px 44px;background:var(--fg);color:var(--bg);font-size:42px;white-space:nowrap}
+.tile{position:absolute;width:118px;height:132px;border-radius:12px;background:var(--ac);padding:18px 14px}
+.tile i{display:block;height:11px;border-radius:5px;background:var(--bg);margin-bottom:17px}
+.art{position:absolute;left:0;top:0;width:1920px;height:1080px;object-fit:cover;clip-path:inset(40px 40px 66px 0);mask-image:linear-gradient(90deg,transparent 44%,#000 55%,#000 90%,transparent 98%),linear-gradient(180deg,transparent 40px,#000 190px,#000 82%,transparent 1014px),radial-gradient(ellipse 210px 140px at 1754px 106px,transparent 75%,#000 100%);mask-composite:intersect}
+.endlogo{position:absolute;left:760px;top:120px;width:400px;height:400px;background:var(--fg);mask:url(images/jbs-monogram.png) center/contain no-repeat}
 .endq{position:absolute;top:555px;width:100%;text-align:center;font-size:96px;line-height:1.15;letter-spacing:-3px}
-.endn{position:absolute;top:820px;width:100%;text-align:center;font:700 38px Nunito;color:#bbd1df}
-.chart{display:flex;align-items:flex-end;justify-content:center;gap:var(--gap);border-bottom:4px solid #385466;margin-bottom:62px}
+.endn{position:absolute;top:820px;width:100%;text-align:center;font:700 38px Nunito;opacity:.8}
+.chart{display:flex;align-items:flex-end;justify-content:center;gap:var(--gap);border-bottom:5px solid #8886;margin-bottom:62px}
 .col-bar{display:flex;flex-direction:column;align-items:center;width:var(--bar);position:relative}
 .col-bar b{font-size:54px;margin-bottom:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
-.col-bar i{display:block;width:100%;background:#4dd9c0;border-radius:22px 22px 0 0}
-.col-bar span{position:absolute;top:100%;margin-top:18px;font:700 34px Nunito;color:#bdd2e6;white-space:nowrap}
-.stat-num{font-variant-numeric:tabular-nums;color:#4dd9c0;letter-spacing:-6px;line-height:1;white-space:nowrap;text-align:center}
+.col-bar i{display:block;width:100%;background:var(--ac);border-radius:22px 22px 0 0}
+.col-bar span{position:absolute;top:100%;margin-top:18px;font:700 34px Nunito;white-space:nowrap;opacity:.8}
+.stat-num{font-variant-numeric:tabular-nums;color:var(--ac);letter-spacing:-6px;line-height:1;white-space:nowrap;text-align:center}
 .stat-label{text-align:center;line-height:1.2}
-.stat-chip-row{display:flex;justify-content:center}.chip{background:#ff9650;color:#102030;border-radius:999px;padding:16px 40px;font-size:44px;white-space:nowrap}
+.stat-chip-row{display:flex;justify-content:center}.chip{background:var(--fg);color:var(--bg);border-radius:8px;padding:16px 40px;font-size:44px;white-space:nowrap}
 .chart-wide{position:absolute;left:180px;top:330px;width:1560px;--gap:90px;--bar:240px}
 .stat-num{position:absolute;top:250px;width:100%;font-size:290px}
 .stat-label{position:absolute;top:580px;width:100%;font-size:68px}
@@ -572,7 +738,7 @@ def write_composition(episode, board, words, duration, public):
     anchors = Anchors(words)
     scenes = timed_scenes(board, anchors)
     public.mkdir(parents=True, exist_ok=True)
-    for sub, name in (("fonts", "Nunito-400-900.woff2"), ("images", "jbs-monogram.png"), ("vendor", "gsap.min.js")):
+    for sub, name in (("fonts", "Nunito-400-900.woff2"), ("fonts", "JetBrainsMono.ttf"), ("images", "jbs-monogram.png"), ("vendor", "gsap.min.js")):
         (public / sub).mkdir(exist_ok=True)
         shutil.copy(ASSETS / sub / name, public / sub / name)
     art = opener_art(episode, board, public)
@@ -588,9 +754,14 @@ def write_composition(episode, board, words, duration, public):
     if op.get("question"):
         q = sc.id()
         sc.show(q, sc.when(op.get("questionAt"), 1.65))
-        question = f'<div class="sub" id="{q}" style="border-left:6px solid #ff9650;padding-left:27px;width:640px">“{mark(op["question"])}”</div>'
+        question = f'<div class="sub" id="{q}" style="width:640px">“{mark(op["question"])}”</div>'
     inner += f'<div class="left" style="top:262px"><div style="font-size:150px;line-height:.95;letter-spacing:-8px">{mark(op["headline"])}</div>{question}</div>'
     blocks.append((sc, inner, 0.0, first))
+
+    theme = theme_name(episode, board)
+    looks = surfaces(theme, ["opener"] + [s["type"] for _, s, _, _ in scenes])
+    sc.surface, sc.theme, sc.episode, sc.public = looks[0], theme, episode, public
+    lists = 0
 
     for n, (where, s, start, index) in enumerate(scenes, 1):
         end = scenes[n][2] if n < len(scenes) else duration
@@ -599,6 +770,8 @@ def write_composition(episode, board, words, duration, public):
         elif end - start > 40:
             print(f"[warn] {where}: {end - start:.0f}s on one scene, consider splitting it")
         sc = Scene(f"s{n}", where, start, end, index, anchors)
+        sc.surface, sc.theme, sc.variant, sc.episode, sc.public = looks[n], theme, lists, episode, public
+        lists += s["type"] == "list"
         blocks.append((sc, draw(sc, s, public, art), start, end))
 
     if anchors.missing:
@@ -606,18 +779,23 @@ def write_composition(episode, board, words, duration, public):
 
     body, js = [], []
     for n, (sc, inner, start, end) in enumerate(blocks):
-        body.append(f'<div id="{sc.sid}" class="clip scene" data-start="{start:.3f}" data-duration="{end - start:.3f}" data-track-index="1">{inner}</div>')
+        come = ROUTE[(n - 1) % len(ROUTE)] if n else None
+        go = ROUTE[n % len(ROUTE)] if n < len(blocks) - 1 else None
+        a, b = start - (LEAD if come else 0), end + (TRAIL if go else 0)
+        body.append(f'<div id="{sc.sid}" class="clip scene" data-start="{a:.3f}" data-duration="{b - a:.3f}" data-track-index="{1 if n % 2 == 0 else 3}" style="{colours(sc.surface)}">'
+                    f'<div class="pan" id="s{n}p" data-layout-allow-overflow>{bus(come, go)}{inner}</div></div>')
+        if come:
+            move(js, n, start, W, H, come)
+        js.append(root_ink(sc.surface, start))
         js.extend(sc.js)
-        if n < len(blocks) - 1:
-            js.append(f'tl.to("#{sc.sid}>*",{{opacity:0,duration:.26}},{end - 0.28:.3f});')
     cap, cap_js = captions(words, duration)
     js += cap_js
     js.append(f'tl.from("#progress",{{scaleX:0,transformOrigin:"left",duration:{duration},ease:"none"}},0);')
     (public / "index.html").write_text(
-        f'<!doctype html><html><head><meta charset="utf-8"><title>Daily AI Pulse</title><style>{CSS}</style>'
+        f'<!doctype html><html><head><meta charset="utf-8"><title>Daily AI Pulse</title><style>{CSS}{pictures.CSS}</style>'
         f'<script src="vendor/gsap.min.js"></script></head><body>'
         f'<div id="root" data-composition-id="main" data-start="0" data-duration="{duration}" data-width="{W}" data-height="{H}">'
-        f'<div class="logo" role="img" aria-label="JBS"></div>{"".join(body)}{"".join(cap)}<div id="progress"></div></div>'
+        f'<div class="logo" role="img" aria-label="JBS"></div><div class="frame"></div><div class="pins"></div>{"".join(body)}{"".join(cap)}<div id="progress"></div></div>'
         f'<script>window.__timelines={{}};const tl=gsap.timeline({{paused:true}});window.__timelines["main"]=tl;{"".join(js)}</script>'
         f"</body></html>")
     return blocks
@@ -628,49 +806,54 @@ def write_composition(episode, board, words, duration, public):
 # cross-platform safe zone (top 220, bottom 420, left 110, right 120; tall phones cut ~98px per side).
 PCSS = """
 @font-face{font-family:Nunito;src:url(fonts/Nunito-400-900.woff2);font-weight:400 900}
-*{box-sizing:border-box}body{margin:0;background:#06121d;color:#f7fbff;font:900 52px/1.14 Nunito,sans-serif}
-#root{position:relative;width:1080px;height:1920px;overflow:hidden;background:radial-gradient(ellipse at 60% 38%,#153749,transparent 66%),#06121d}
-.scene{position:absolute;inset:0}em{font-style:normal;color:#4dd9c0}
-.logo{position:absolute;top:232px;right:120px;width:120px;height:120px;z-index:5;background:#c3d6dd;mask:url(images/jbs-monogram.png) center/contain no-repeat}
-.hook{position:absolute;left:110px;top:236px;width:700px;font-size:48px;line-height:1.14;letter-spacing:-1px}
+@font-face{font-family:Mono;src:url(fonts/JetBrainsMono.ttf)}
+*{box-sizing:border-box}body{margin:0;background:#0f1c2b;color:#fff;font:900 52px/1.14 Nunito,sans-serif}
+#root{position:relative;width:1080px;height:1920px;overflow:hidden}
+.scene{position:absolute;inset:0;color:var(--fg)}em{font-style:normal;color:inherit}
+.pan{position:absolute;inset:0;overflow:hidden;background:var(--bg) radial-gradient(var(--dot) 2px,transparent 2px) 0 0/40px 40px}
+.logo{position:absolute;top:232px;right:120px;width:120px;height:120px;z-index:5;background:var(--ink);opacity:.8;mask:url(images/jbs-monogram.png) center/contain no-repeat}
+.hook{position:absolute;left:110px;top:236px;width:700px;font-size:48px;line-height:1.14;letter-spacing:-1px;color:var(--ink)}
 .col{position:absolute;left:110px;top:420px;width:850px;height:800px;display:flex;flex-direction:column;justify-content:center;gap:30px}
-.h{font-size:92px;line-height:1.04;letter-spacing:-3px}.h.big{font-size:88px}.h.small{font-size:70px}
-.sub{font:700 40px/1.3 Nunito;color:#c5d7e2}
-.panel{position:relative;border-radius:28px;overflow:hidden;background:#0c1925;border:2px solid #335166;flex:none}
-.panel.light{background:#fffaf0;color:#122536;border:0}
-.ptab{background:#1c3246;color:#d1dded;padding:16px 34px;font:700 25px monospace}.light .ptab{background:#dce7ee;color:#425566}
-.pbody{padding:24px 34px}.ptitle{font-size:44px;margin-bottom:12px}
-.item{position:relative;font-size:40px;padding:18px 12px;border-top:2px solid #d5dde0;border-radius:8px}
-.code{font:600 40px/1.55 monospace}.cl{position:relative;white-space:pre;border-radius:6px;padding:0 6px}
-.x{position:absolute;left:8px;right:8px;top:50%;height:7px;background:#e66920}
-.note{font:700 34px/1.3 Nunito;color:#bbd1df}.note.warn{color:#ffa365}.note2{font:700 28px Nunito;color:#5d7282;margin-top:14px}
-.box{padding:30px 38px;border-radius:28px;background:#0c1925;border:2px solid #335166;font-size:48px;line-height:1.25}
-.box small{display:block;font:700 30px Nunito;color:#9fb8c8;margin-bottom:8px}.box.go{border-color:#4dd9c0;color:#4dd9c0}
+.h{font-size:100px;line-height:1.04;letter-spacing:-3px}.h.small{font-size:58px;letter-spacing:-1px;align-self:flex-start;padding:22px 34px;background:var(--card);border:3px solid #8b9fd4}
+.h.big{font-size:104px;line-height:1.24}.sub{font:700 40px/1.3 Nunito;opacity:.8}
+.panel{position:relative;border-radius:36px;overflow:hidden;flex:none;background:#0f1c2b;color:#f7fbff}
+.panel.light{background:#fff;color:#1b2a3b}
+.ptab{padding:24px 36px 0;font:800 28px Nunito;opacity:.6}
+.pbody{padding:18px 36px 30px}.ptitle{font-size:46px;margin-bottom:12px}
+.item{position:relative;font-size:40px;padding:18px 12px;border-top:3px solid #8884;border-radius:8px}
+.code{font:600 40px/1.55 monospace}.cl{position:relative;white-space:pre-wrap;border-radius:8px;padding:0 10px}
+.x{position:absolute;left:8px;right:8px;top:50%;height:7px;background:#e8806a}
+.note{font:800 36px/1.3 Nunito}.note.warn{color:var(--ac)}.note2{font:700 28px Nunito;opacity:.6;margin-top:14px}
+.box{--k:var(--ac);padding:38px 44px;font-size:52px;line-height:1.2;flex:none;background:linear-gradient(var(--k),var(--k)) 0 0/48px 5px,linear-gradient(var(--k),var(--k)) 0 0/5px 48px,linear-gradient(var(--k),var(--k)) 100% 100%/48px 5px,linear-gradient(var(--k),var(--k)) 100% 100%/5px 48px;background-repeat:no-repeat}
+.box em{color:inherit}.box small{display:block;font:800 30px Nunito;opacity:.7;margin-bottom:8px}
 .who{display:flex;align-items:center;gap:20px;font-size:38px}.who img{width:68px;border-radius:15px;object-fit:contain}
 .prompt{font-size:40px;line-height:1.3;margin-top:20px;min-height:160px}
-.reply{font:700 34px/1.35 Nunito;color:#4dd9c0;border-top:2px solid #335166;padding-top:20px}
-.row{display:grid;grid-template-columns:100px 1fr;align-items:center;min-height:150px;border-top:2px solid #385466;font-size:48px}
-.num{font:600 46px monospace;color:#4dd9c0}.hint{font:650 32px Nunito;color:#bdd2e6;margin-top:4px}
-.ask{min-height:132px;background:#f5fafc;color:#172c40;border-radius:66px;display:flex;align-items:center;gap:26px;padding:22px 42px;font-size:46px}
-.lens{flex:none;width:38px;height:38px;border:6px solid #15695d;border-radius:50%;position:relative}
-.lens::after{content:"";position:absolute;left:28px;top:30px;width:17px;height:6px;background:#15695d;transform:rotate(45deg)}
-.result{color:#8bbbff;font-size:44px;padding:18px 0;border-bottom:2px solid #2b495d}.quote{font-size:66px;line-height:1.22;margin-top:26px}
-.bubble{align-self:flex-start;padding:28px 40px;border-radius:42px 42px 8px 42px;background:#f5fafc;color:#172c40;font-size:44px}
-.tiles{display:grid;grid-template-columns:repeat(6,1fr);gap:18px}.tile{height:150px;border-radius:12px;border:3px solid #426476;background:#0c1925;padding:20px 14px}
-.tile i{display:block;height:11px;border-radius:5px;background:#557286;margin-bottom:17px}
-.art{width:850px;height:620px;object-fit:cover;object-position:78% 50%;border-radius:28px;flex:none;mask-image:radial-gradient(ellipse 160px 110px at 798px 60px,transparent 75%,#000 100%)}
-.cap{position:absolute;left:110px;top:1250px;width:850px;height:240px;display:flex;flex-wrap:wrap;justify-content:center;align-content:center;gap:4px 18px;font-size:70px;line-height:1.18;text-align:center}
+.reply{font:800 34px/1.35 Nunito;color:#4dd9c0;border-top:3px solid #8884;padding-top:20px}.light .reply{color:#1f7a6c}
+.row{position:relative;display:flex;align-items:center;gap:34px;min-height:150px;padding:18px 0;font-size:48px}
+.row .num{position:relative;flex:none;width:96px;height:96px;border-radius:50%;background:var(--bg);border:5px solid var(--ac);display:flex;align-items:center;justify-content:center;font:700 44px Mono}
+.hint{font:500 30px Mono;opacity:.8;margin-top:8px}
+.path,.bands{position:relative}.path::before,.bands::before{content:"";position:absolute;left:46px;top:90px;bottom:90px;width:5px;background:var(--ac)}
+.ask{min-height:132px;background:var(--card);border:4px solid var(--ac);border-radius:12px;display:flex;align-items:center;gap:26px;padding:22px 42px;font-size:46px}
+.lens{flex:none;width:38px;height:38px;border:6px solid currentColor;border-radius:50%;position:relative}
+.lens::after{content:"";position:absolute;left:28px;top:30px;width:17px;height:6px;background:currentColor;transform:rotate(45deg)}
+.result{font-size:44px;padding:18px 0;border-bottom:3px solid #8884}.quote{font-size:66px;line-height:1.22;margin-top:26px}
+.bubble{align-self:flex-start;padding:28px 40px;border-radius:12px;background:var(--card);border:3px solid var(--ac);font-size:44px}
+.tiles{display:grid;grid-template-columns:repeat(6,1fr);gap:18px}.tile{height:150px;border-radius:12px;background:var(--ac);padding:20px 14px}
+.tile i{display:block;height:11px;border-radius:5px;background:var(--bg);margin-bottom:17px}
+.art{width:850px;height:620px;object-fit:cover;object-position:78% 50%;clip-path:inset(24px 0 36px 0);border-radius:28px;flex:none;mask-image:radial-gradient(ellipse 160px 110px at 798px 60px,transparent 75%,#000 100%)}
+.cap{position:absolute;left:110px;top:1250px;width:850px;height:240px;display:flex;flex-wrap:wrap;justify-content:center;align-content:center;gap:4px 18px;font-size:70px;line-height:1.18;text-align:center;color:var(--ink)}
+
 .cta{position:absolute;left:110px;top:560px;width:850px;text-align:center}
-.cta .endlogo{margin:0 auto 60px;width:360px;height:360px;background:#c3d6dd;mask:url(images/jbs-monogram.png) center/contain no-repeat}
+.cta .endlogo{margin:0 auto 60px;width:360px;height:360px;background:var(--fg);mask:url(images/jbs-monogram.png) center/contain no-repeat}
 .cta .h{margin-bottom:30px}
-.chart{display:flex;align-items:flex-end;justify-content:center;gap:var(--gap);border-bottom:4px solid #385466;margin-bottom:62px}
+.chart{display:flex;align-items:flex-end;justify-content:center;gap:var(--gap);border-bottom:5px solid #8886;margin-bottom:62px}
 .col-bar{display:flex;flex-direction:column;align-items:center;width:var(--bar);position:relative}
 .col-bar b{font-size:54px;margin-bottom:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
-.col-bar i{display:block;width:100%;background:#4dd9c0;border-radius:22px 22px 0 0}
-.col-bar span{position:absolute;top:100%;margin-top:18px;font:700 34px Nunito;color:#bdd2e6;white-space:nowrap}
-.stat-num{font-variant-numeric:tabular-nums;color:#4dd9c0;letter-spacing:-6px;line-height:1;white-space:nowrap;text-align:center}
+.col-bar i{display:block;width:100%;background:var(--ac);border-radius:22px 22px 0 0}
+.col-bar span{position:absolute;top:100%;margin-top:18px;font:700 34px Nunito;white-space:nowrap;opacity:.8}
+.stat-num{font-variant-numeric:tabular-nums;color:var(--ac);letter-spacing:-6px;line-height:1;white-space:nowrap;text-align:center}
 .stat-label{text-align:center;line-height:1.2}
-.stat-chip-row{display:flex;justify-content:center}.chip{background:#ff9650;color:#102030;border-radius:999px;padding:16px 40px;font-size:44px;white-space:nowrap}
+.stat-chip-row{display:flex;justify-content:center}.chip{background:var(--fg);color:var(--bg);border-radius:8px;padding:16px 40px;font-size:44px;white-space:nowrap}
 .col .chart{--gap:36px;--bar:170px;flex:none}
 .col .stat-num{font-size:210px}.col .stat-label{font-size:56px}
 """
@@ -694,7 +877,7 @@ def draw_portrait(sc, s, public, art):
         kind = spec["kind"]
         if kind == "box":
             label = f'<small>{mark(spec["label"])}</small>' if spec.get("label") else ""
-            add("box go" if spec.get("accent") else "box", label + mark(spec["text"]), spec.get("at"))
+            add("box", label + mark(spec["text"]), spec.get("at"))
         elif kind == "bubbles":
             for item in spec["items"]:
                 add("bubble", mark(item["text"]), item.get("at"))
@@ -713,7 +896,7 @@ def draw_portrait(sc, s, public, art):
             el, at = sc.id(), sc.when(spec.get("at"), sc.start + 0.25)
             sc.show(el, at)
             light, label, body = panel_body(sc, spec, at, public)
-            out.append(f'<div class="panel{light}" id="{el}"><div class="ptab">● ● ● &nbsp; {html.escape(label)}</div><div class="pbody">{body}</div></div>')
+            out.append(f'<div class="panel{light}" id="{el}"><div class="ptab">{html.escape(label)}</div><div class="pbody">{body}</div></div>')
 
     start = sc.start + 0.1
     flat = lambda text: mark(str(text).replace("\n", " "))  # lines re-wrap in the narrow column
@@ -728,15 +911,19 @@ def draw_portrait(sc, s, public, art):
             add("sub", "“" + flat(s["question"]) + "”", s.get("questionAt"), sc.start + 1.6)
         if s.get("side"):
             window(s["side"])
+    elif t in pictures.TYPES:
+        add("h small", flat(s["title"]), default=start)
+        out.append(pictures.draw(sc, s, True, sc.episode))
     elif t == "list":
         add("h small", flat(s["title"]), default=start)
         rows = []
+        path = sc.variant % 2 == 1 and len(s["items"]) > 1
         for n, item in enumerate(s["items"]):
             el = sc.id()
             sc.show(el, sc.when(item.get("at")))
             hint = f'<div class="hint">{mark(item["hint"])}</div>' if item.get("hint") else ""
-            rows.append(f'<div class="row" id="{el}"><span class="num">{n + 1:02d}</span><div><div>{mark(item["title"])}</div>{hint}</div></div>')
-        out.append(f'<div>{"".join(rows)}</div>')
+            rows.append(f'<div class="row" id="{el}"><span class="num">{n + 1}</span><div><div>{mark(item["title"])}</div>{hint}</div></div>')
+        out.append(f'<div class="{"path" if path else "bands"}">{"".join(rows)}</div>')
         if s.get("note"):
             add("note warn", mark(s["note"]), s.get("noteAt"), sc.end - 3)
     elif t == "chart":
@@ -822,24 +1009,38 @@ def portrait_html(episode, board, words, chunks, t0, spoken, total, hook, cta_ti
         art = "art" + found[0].suffix
         shutil.copy(found[0], public / art)
 
-    body, js = [], []
+    theme = theme_name(episode, board)
+    looks = surfaces(theme, [s["type"] for _, s, _, _, _ in spans])
+    (public / "fonts").mkdir(parents=True, exist_ok=True)
+    mono = public / "fonts" / "JetBrainsMono.ttf"
+    if not mono.exists():  # in a clip, fonts/ links to the shared assets and already has it
+        shutil.copy(ASSETS / "fonts" / "JetBrainsMono.ttf", mono)
+    body, js, lists = [], [], 0
     for n, (where, s, a, b, i) in enumerate(spans):
         sc = Scene(f"s{n}", where, a, b, i, anchors)
+        sc.surface, sc.theme, sc.variant, sc.episode, sc.public = looks[n], theme, lists, episode, public
+        lists += s["type"] == "list"
+        js.append(root_ink(looks[n], a))
         inner = draw_portrait(sc, s, public, art)
-        body.append(f'<div id="s{n}" class="clip scene" data-start="{a:.3f}" data-duration="{b - a:.3f}" data-track-index="1"><div class="col">{inner}</div></div>')
+        first_in, last_out = n > 0, n < len(spans) - 1
+        from_, to = a - (LEAD if first_in else 0), b + (TRAIL if last_out else 0)
+        body.append(f'<div id="s{n}" class="clip scene" data-start="{from_:.3f}" data-duration="{to - from_:.3f}" data-track-index="{1 if n % 2 == 0 else 4}" style="{colours(sc.surface)}">'
+                    f'<div class="pan" id="s{n}p" data-layout-allow-overflow><div class="col">{inner}</div></div></div>')
+        if first_in:
+            move(js, n, a, 1080, 1920, (1, 0))
         js += sc.js
-        js.append(f'tl.to("#s{n} .col",{{opacity:0,duration:.24}},{b - 0.26:.3f});')
     body.append(f'<div id="hook" class="clip hook" data-start="0" data-duration="{spoken:.3f}" data-track-index="3">{mark(hook)}</div>')
     for n, g in enumerate(chunks):
         a = g[0]["start"]
         b = chunks[n + 1][0]["start"] if n + 1 < len(chunks) else spoken
         inner = "".join(f'<span id="c{n}w{j}">{html.escape(w["text"].strip())}</span>' for j, w in enumerate(g))
         body.append(f'<div id="c{n}" class="clip cap" data-track-kind="captions" data-start="{a}" data-duration="{round(max(b - a, 0.05), 4)}" data-track-index="2">{inner}</div>')
-        js += [f'tl.set("#c{n}w{j}",{{color:"#4dd9c0"}},{w["start"]});' for j, w in enumerate(g)]
-    body.append(f'<div id="ctaw" class="clip scene" data-start="{spoken:.3f}" data-duration="{total - spoken:.3f}" data-track-index="1"><div class="cta" id="ctab">'
+        pass  # captions stay one colour
+    body.append(f'<div id="ctaw" class="clip scene" data-start="{spoken:.3f}" data-duration="{total - spoken:.3f}" data-track-index="1" style="{colours(THEMES[theme]["dark"])}"><div class="cta" id="ctab">'
                 f'<div class="endlogo"></div><div class="h">{mark(cta_title)}</div><div class="sub">{mark(cta_sub)}</div></div></div>')
+    js.append(root_ink(THEMES[theme]["dark"], spoken))
     js.append(f'tl.from("#ctab",{{y:30,opacity:0,duration:.45}},{spoken:.3f});')
-    return (f'<!doctype html><html><head><meta charset="utf-8"><title>Short</title><style>{PCSS}</style>'
+    return (f'<!doctype html><html><head><meta charset="utf-8"><title>Short</title><style>{PCSS}{pictures.CSS}.col .pic{{position:static}}</style>'
             f'<script src="vendor/gsap.min.js"></script></head><body>'
             f'<div id="root" data-composition-id="main" data-start="0" data-duration="{total}" data-width="1080" data-height="1920">'
             f'<div class="logo" role="img" aria-label="JBS"></div>{"".join(body)}</div>'
@@ -857,7 +1058,7 @@ def stills(args):
     """One picture per scene, for Joe to approve before anything is dubbed."""
     episode = Path(args.episode_dir).resolve()
     board = json.loads((episode / args.plan).read_text())
-    problems = validate(board, need_end=False)
+    problems = validate(board, need_end=False, episode=episode)
     if problems:
         sys.exit("[error] storyboard plan problems:\n  " + "\n  ".join(problems))
     words = load_words(episode / board["sourceTranscript"])
@@ -866,7 +1067,7 @@ def stills(args):
     shutil.rmtree(out, ignore_errors=True)
     public = work / "public"
     blocks = write_composition(episode, board, words, duration, public)
-    at = [round(max(end - 0.45, start), 2) for _, _, start, end in blocks]
+    at = [round(max(end - LEAD - 0.01, start), 2) for _, _, start, end in blocks]
     subprocess.run(["npx", "--yes", HYPERFRAMES, "snapshot", "public", "--at", ",".join(map(str, at))],
                    cwd=str(work), check=True, capture_output=True)
     frames = {}
@@ -892,10 +1093,32 @@ def stills(args):
 
 
 # -------------------------------------------------------------------- commands
+def text_only(s):
+    """A scene that is words and boxes, with nothing drawn."""
+    t = s.get("type")
+    if t in ("statement", "list"):
+        return True
+    if t == "title":
+        return not s.get("side") or s["side"].get("kind") == "box"
+    return t == "compare" and all((s.get(k) or {}).get("kind") == "box" for k in ("left", "right"))
+
+
+def too_much_text(board):
+    """Joe, 2027-01-01: slides of text lose the viewer. Applies to new plans, not to old renders."""
+    flags = [text_only(s) for s in board.get("scenes") or []]
+    problems = [f"scenes[{n - 1}] and scenes[{n}] are both text only: draw one of them"
+                for n in range(1, len(flags)) if flags[n] and flags[n - 1]]
+    if sum(flags) * 4 > len(flags):
+        problems.append(f"{sum(flags)} of {len(flags)} scenes are text only, at most a quarter")
+    return problems
+
+
 def check_plan(args):
     episode = Path(args.episode_dir).resolve()
     board = json.loads((episode / args.plan).read_text())
-    problems = validate(board, need_end=False)
+    problems = validate(board, need_end=False, episode=episode)
+    if not problems:
+        problems = too_much_text(board)
     rows = []
     if not problems:
         anchors = Anchors(load_words(episode / board["sourceTranscript"]))
@@ -914,7 +1137,7 @@ def check_plan(args):
         parts = [f'<p><b>Opener:</b> {mark(board["opener"]["headline"])}</p><ol>']
         for start, s in rows:
             words = [str(v) for node in walk(s) for k, v in node.items()
-                     if k in ("chip", "value", "title", "sub", "text", "note", "query", "prompt", "reply", "address", "hint", "label") and isinstance(v, (str, int, float))]
+                     if k in ("chip", "value", "title", "sub", "text", "note", "query", "prompt", "reply", "address", "hint", "label", "icon", "svg") and isinstance(v, (str, int, float))]
             parts.append(f'<li><b>{int(start // 60)}:{int(start % 60):02d} · {html.escape(s["type"])}</b> at “{html.escape(s["at"])}”<br>'
                          f'{" / ".join(mark(str(w)) for w in words)}</li>')
         (episode / args.html).write_text("".join(parts) + "</ol><p>Times are approximate until the dub.</p>")
@@ -944,7 +1167,7 @@ def build(args):
         project.mkdir(parents=True, exist_ok=True)
         board_path.write_text(json.dumps(board, indent=2))
         print(f"[info] copied storyboard-plan.json -> {board_path}; add intro, outro and end there")
-    problems = validate(board, need_end=True)
+    problems = validate(board, need_end=True, episode=episode)
     if problems:
         sys.exit("[error] fix hf-broll/storyboard.json and re-run:\n  " + "\n  ".join(problems))
 
@@ -984,7 +1207,13 @@ def main():
     b = sub.add_parser("build")
     b.add_argument("--episode-dir", required=True)
     b.add_argument("--render", action="store_true")
+    th = sub.add_parser("theme", help="print the episode's colour set (pass it to its covers)")
+    th.add_argument("--episode-dir", required=True)
     args = ap.parse_args()
+    if args.mode == "theme":
+        plan = Path(args.episode_dir).resolve() / "storyboard-plan.json"
+        print(theme_name(Path(args.episode_dir).resolve(), json.loads(plan.read_text()) if plan.exists() else None))
+        return
     {"check-plan": check_plan, "stills": stills, "build": build}[args.mode](args)
 
 
